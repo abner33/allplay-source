@@ -1,0 +1,339 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">allplay</string>
+
+    <!-- 시간 표시 기본값 -->
+    <string name="time_zero">00:00</string>
+
+    <!-- 컨트롤 접근성 설명 (contentDescription) -->
+    <string name="cd_open">파일 열기</string>
+    <string name="cd_seek_back">10초 뒤로</string>
+    <string name="cd_play_pause">재생 또는 일시정지</string>
+    <string name="cd_seek_fwd">10초 앞으로</string>
+    <string name="cd_speed">재생 속도</string>
+    <string name="cd_lock">화면 잠금</string>
+    <string name="cd_unlock">화면 잠금 해제</string>
+    <string name="cd_hwdec">하드웨어 디코딩 전환</string>
+    <string name="cd_subtitle">자막</string>
+    <string name="cd_aspect">화면 비율</string>
+    <string name="cd_brightness">밝기</string>
+    <string name="cd_volume">볼륨</string>
+    <string name="cd_audio_cover">앨범 커버</string>
+    <string name="cd_exit">앱 종료</string>
+    <string name="cd_playmode">재생 모드</string>
+
+    <!-- Toast / OSD 메시지 (MainActivity) -->
+    <string name="msg_player_init_failed">플레이어를 시작할 수 없습니다. 앱을 다시 열어 주세요.</string>
+    <string name="msg_media_perm_denied">미디어 권한 없이도 \'열기\'로 파일을 재생할 수 있습니다.</string>
+    <string name="msg_notif_denied">알림 없이 재생됩니다.</string>
+    <string name="msg_cannot_open_picker">파일 선택기를 열 수 없습니다.</string>
+    <string name="msg_cannot_open_file">파일을 열 수 없습니다.</string>
+    <string name="osd_decoder_hw">디코더: HW(%1$s)</string>
+    <string name="osd_decoder_sw">디코더: SW</string>
+    <string name="osd_no_subtitle">자막 없음</string>
+    <string name="osd_subtitle_current">자막: %1$s</string>
+    <string name="osd_resume">이어보기 %1$s</string>
+    <string name="osd_track_next">다음 트랙</string>
+    <string name="osd_track_prev">이전 트랙</string>
+    <string name="osd_track_indicator">%1$s (%2$d/%3$d)</string>
+    <string name="osd_subtitle_mode">자막 조정 모드\n←→ 대사   ↕ 위치   ꘎ 핀치=크기\n탭=종료</string>
+    <string name="osd_subtitle_mode_exit">자막 조정 종료</string>
+    <string name="osd_subtitle_load_failed">자막 로드 실패</string>
+    <string name="osd_subtitle_loaded">자막 로드: %1$s</string>
+    <string name="osd_not_playing">재생 중이 아닙니다</string>
+    <string name="osd_playlist_count">재생목록 %1$d개</string>
+    <string name="osd_open_file_first">파일을 먼저 여세요</string>
+    <string name="osd_image_unsupported">이미지는 지원하지 않습니다</string>
+    <string name="osd_mode_none">다음 재생 없음</string>
+    <string name="osd_mode_repeat_one">현재 곡 반복</string>
+    <string name="osd_mode_sequential">순차 재생</string>
+    <string name="osd_mode_shuffle">랜덤 재생</string>
+    <string name="osd_subtitle_exit_suffix">%1$s  ·  탭=종료</string>
+    <string name="label_subtitle_default">자막</string>
+
+    <!-- 제스처 OSD (GestureController) -->
+    <string name="osd_subtitle_pos">자막 위치 %1$d</string>
+    <string name="osd_subtitle_next">자막 ▶</string>
+    <string name="osd_subtitle_prev">◀ 자막</string>
+    <string name="osd_subtitle_scale">자막 크기 %1$.2f</string>
+    <string name="osd_zoom">배율 %1$.2f</string>
+
+    <!-- Kids Lock (GestureController) -->
+    <string name="osd_kids_lock_hint">키즈락 · 네 모서리를 시계방향으로 터치하면 해제</string>
+    <string name="osd_kids_lock_progress">키즈락 %1$d/4</string>
+    <string name="osd_kids_lock_released">잠금 해제됨</string>
+
+    <!-- 설정 화면 (SettingsActivity, 마감 트랙 S) -->
+    <string name="settings_title">설정</string>
+    <string name="set_seek_jump">더블탭 시크 점프</string>
+    <string name="set_seek_accel">가로 탐색 가속 민감도</string>
+    <string name="set_speed_max">배속 순환 상한</string>
+    <string name="set_sub_font">자막 글자 크기</string>
+    <string name="set_overlay_timeout">컨트롤 자동 숨김 시간</string>
+    <string name="set_vol_bright_sens">볼륨·밝기 감도</string>
+    <string name="set_double_tap_zone">더블탭 좌우 존 사용</string>
+    <string name="set_reset_defaults">기본값 복원</string>
+    <string name="cd_settings">설정</string>
+    <string name="set_eq_section">음향</string>
+    <string-array name="eq_presets">
+        <item>기본(변화 없음)</item>
+        <item>저음 강화</item>
+        <item>보컬</item>
+        <item>밝게</item>
+        <item>커스텀</item>
+    </string-array>
+
+    <!-- 알림 (PlaybackService) -->
+    <string name="notif_channel_name">재생</string>
+    <string name="notif_prev_track">이전 트랙</string>
+    <string name="notif_next_track">다음 트랙</string>
+    <string name="notif_pause">일시정지</string>
+    <string name="notif_play">재생</string>
+    <string name="notif_stop">정지</string>
+
+    <string name="cd_back">뒤로</string>
+    <string name="cd_more">더보기</string>
+    <string name="cd_close">닫기</string>
+    <string name="cd_search">검색</string>
+    <string name="cd_sort">정렬</string>
+    <string name="action_retry">다시 시도</string>
+    <string name="action_cancel">취소</string>
+    <string name="action_confirm">확인</string>
+    <string name="action_reset">초기화</string>
+    <string name="action_open_file">파일 열기</string>
+    <string name="action_add_folder">폴더 추가</string>
+    <string name="action_select_more">더 선택</string>
+    <string name="action_allow_perm">권한 허용</string>
+    <string name="action_next_file">다음 파일</string>
+    <string name="tab_resume">이어보기</string>
+    <string name="tab_video">비디오</string>
+    <string name="tab_audio">음악</string>
+    <string name="tab_folder">폴더</string>
+    <string name="search_hint">파일 이름 검색</string>
+    <string name="sort_title">정렬 기준</string>
+    <string name="sort_name">이름순 (2화 &lt; 10화)</string>
+    <string name="sort_recent">최신순</string>
+    <string name="sort_duration">길이순</string>
+    <string name="sort_size">크기순</string>
+    <string name="sort_asc">오름차순</string>
+    <string name="sort_desc">내림차순</string>
+    <string name="empty_resume">이어볼 파일이 없습니다.</string>
+    <string name="empty_video">비디오 파일이 없습니다.</string>
+    <string name="empty_audio">음악 파일이 없습니다.</string>
+    <string name="empty_folder">등록된 폴더가 없습니다.</string>
+    <string name="perm_partial_banner">일부 미디어만 표시 중입니다.</string>
+    <string name="perm_denied_title">미디어 접근 권한이 없습니다.</string>
+    <string name="perm_denied_desc">권한을 허용하거나 폴더/파일을 직접 열어 재생하세요.</string>
+    <string name="folder_inaccessible">접근 불가</string>
+    <string name="folder_reconnect">다시 연결</string>
+    <string name="folder_remove">목록에서 제거</string>
+    <string name="folder_restricted_hint">Android 보안 정책으로 저장소 최상위와 Download 폴더는 직접 선택할 수 없습니다. 하위 폴더를 선택하거나 파일을 직접 여세요.</string>
+    <string name="ctx_play_start">처음부터 재생</string>
+    <string name="ctx_enqueue">재생목록에 추가</string>
+    <string name="ctx_clear_resume">이어보기 기록 지우기</string>
+    <string name="ctx_file_info">파일 정보</string>
+    <string name="library_load_failed">목록을 불러오지 못했습니다.</string>
+    <string name="lib_menu">목록 옵션</string>
+    <string name="lib_loading">목록을 불러오는 중입니다.</string>
+    <string name="lib_now">현재 재생</string>
+    <string name="lib_queued">재생목록에 추가했습니다.</string>
+    <string name="lib_info">%1$s\n%2$s\n%3$s</string>
+    <string name="lib_sort">%1$s · %2$s</string>
+    <string name="lib_up">상위 폴더</string>
+    <string name="lib_progress">%1$s / %2$s</string>
+    <string name="lib_more">%1$s · %2$s</string>
+    <string name="lib_allow">목록을 보려면 미디어 접근을 허용해 주세요.</string>
+    <string name="lib_folder_error">폴더에 접근할 수 없습니다. 다시 연결해 주세요.</string>
+    <string name="sub_replaced">일부 글자를 읽지 못했습니다.</string>
+    <string name="lib_permission">접근 허용</string>
+    <string name="lib_player">플레이어 열기</string>
+    <string name="lib_file">파일</string>
+    <string name="lib_thumbs">미리보기</string>
+    <string name="lib_progress_cd">%1$s, %2$s</string>
+    <string name="lib_notification">음악 재생 알림 허용</string>
+    <string name="lib_sub_lang">선호 자막 언어</string>
+
+    <string name="pl_title">재생목록 (%1$d)</string>
+    <string name="pl_order">목록 순서</string>
+    <string name="pl_shuffle">셔플</string>
+    <string name="pl_unshuffle">셔플 해제</string>
+    <string name="pl_add">파일 추가</string>
+    <string name="pl_empty">재생목록이 비어 있습니다.</string>
+    <string name="pl_clear">비우기</string>
+    <string name="pl_fail">실패</string>
+    <string name="pl_access">권한 필요</string>
+    <string name="pl_skip">실패 항목 건너뛰기</string>
+    <string name="pl_remove">목록에서 삭제</string>
+    <string name="pl_active">현재 재생</string>
+    <string name="pl_prev">이전</string>
+    <string name="pl_next">다음</string>
+    <string name="pl_list">목록</string>
+    <string name="pl_kids">어린이 잠금</string>
+    <string name="pl_changed">목록이 바뀌었습니다. 다시 선택해 주세요.</string>
+    <string name="pl_summary">%1$d개 항목을 재생하지 못했습니다. %2$s</string>
+    <string name="pl_all_failed">모든 항목을 재생하지 못해 멈췄습니다. (총 %1$d개) %2$s</string>
+    <string name="pl_unknown">제목 없음</string>
+    <string name="pl_order_shuffle">셔플 순서</string>
+    <string name="pl_retry_source">파일 다시 선택</string>
+    <string name="sub_visible_on">자막 켜짐</string>
+    <string name="sub_visible_off">자막 꺼짐</string>
+    <string name="sub_open_file">파일 고르기</string>
+    <string name="sub_adjust_mode">위치·크기 조정</string>
+    <string name="sub_primary">주 자막</string>
+    <string name="sub_secondary">보조 자막 (글자만 표시)</string>
+    <string name="sub_off">끄기</string>
+    <string name="sub_bitmap_disabled">%1$s (비트맵 자막은 보조로 선택할 수 없음)</string>
+    <string name="sub_delay">지연 %1$.1f초</string>
+    <string name="sub_size">크기 %1$d%%</string>
+    <string name="sub_pos">위치 %1$d</string>
+    <string name="sub_empty">자막이 없습니다.</string>
+    <string name="sub_grant_folder">폴더 허용</string>
+    <string name="sub_permission_hint">이 폴더의 ASS, VTT, VobSub, PGS 자막은 폴더를 허용해야 찾을 수 있어요.</string>
+    <string name="sub_load_failed">자막을 불러오지 못했습니다. 파일 권한과 인코딩 또는 형식을 확인하세요.</string>
+    <string name="sub_changed">재생 파일이 바뀌어 자막을 추가하지 않았습니다.</string>
+    <string name="sub_encode">글자가 깨지나요?</string>
+    <string name="sub_kr">한국어 (CP949)</string>
+    <string name="sub_ja">일본어 (Shift_JIS)</string>
+    <string name="sub_west">서유럽 (Windows-1252)</string>
+    <string name="sub_utf">UTF-8</string>
+    <string name="sub_ext">외부</string>
+    <string name="sub_int">내장</string>
+    <string name="sub_forced">강제</string>
+    <string name="sub_default">기본</string>
+    <string name="sub_sdh">청각장애</string>
+    <string name="sub_folder">같은 폴더의 자막</string>
+    <string name="sub_no_match">이 폴더에서 일치하는 자막을 찾지 못했습니다.</string>
+    <string name="sub_retry">다른 자막 선택</string>
+    <string name="sub_steps">%1$+.1f초</string>
+    <string name="sub_same">같은 자막을 동시에 표시할 수 없습니다.</string>
+    <string name="sub_pick_pair">IDX와 SUB 파일을 함께 선택해 주세요.</string>
+    <string name="sub_unknown">언어 미지정</string>
+    <string name="lib_sys_lang">시스템 언어</string>
+    <string name="lib_lang_ko">한국어</string>
+    <string name="lib_lang_en">영어</string>
+    <string name="lib_lang_ja">일본어</string>
+
+    <string name="pl_cross">×</string>
+    <string name="pl_remove_confirm">재생목록을 비울까요?</string>
+    <string name="sub_missing_pair">같은 이름의 IDX와 SUB를 함께 선택해 주세요.</string>
+
+    <string name="lib_repick">파일 접근 권한을 저장하지 못했습니다. 다시 선택해 주세요.</string>
+
+    <string name="scene_list">음악 장면</string>
+    <string name="scene_space">우주</string>
+    <string name="scene_cells">세포분열</string>
+    <string name="scene_draft">도면</string>
+    <string name="scene_ridge">능선</string>
+    <string name="scene_pond">물결</string>
+    <string name="scene_cover">앨범 커버</string>
+    <string name="scene_hint">좌우로 밀면 장면이 바뀝니다. 곡 이동은 이전·다음 버튼을 누르세요.</string>
+    <string name="scene_auto">자동 전환</string>
+    <string name="scene_off">끄기</string>
+    <string name="scene_song">곡마다</string>
+    <string name="scene_section">구간마다</string>
+    <string name="scene_calm">움직임 줄이기</string>
+    <string name="scene_sync">소리와 화면 맞추기 · %1$s  %2$+d ms</string>
+    <string name="scene_wired">유선</string>
+    <string name="scene_bt">블루투스</string>
+    <string name="scene_speaker">스피커</string>
+    <string name="scene_usb">USB</string>
+    <string name="scene_sync_hint">소리가 늦게 들리면 +로 옮기세요.</string>
+    <string name="folder_count">항목 %1$d개</string>
+
+    <string name="ui_sound">음향</string>
+    <string name="ui_ratio">비율</string>
+    <string name="ui_speed">속도</string>
+    <string name="ui_play">재생</string>
+    <string name="ui_pause">일시정지</string>
+    <string name="ui_time">재생 위치 %1$s</string>
+    <string name="ui_info">파일 정보</string>
+    <string name="ui_sub_adjust">자막 위치와 크기 조정</string>
+    <string name="ui_restore">설정을 기본값으로 되돌릴까요?</string>
+    <string name="ui_reset_help">이어보기 기록과 허용한 폴더는 유지됩니다.</string>
+    <string name="ui_playback">재생</string>
+    <string name="ui_storage">저장소 및 권한</string>
+    <string name="ui_music">음악 화면</string>
+    <string name="ui_folders">허용한 폴더</string>
+    <string name="ui_access">미디어 접근 권한</string>
+    <string name="ui_encode">기본 자막 인코딩</string>
+    <string name="ui_auto">자동</string>
+    <string name="ui_preset">프리셋</string>
+    <string name="ui_empty">재생할 파일이 없습니다</string>
+    <string name="ui_library">보관함</string>
+    <string name="ui_media_on">허용</string>
+    <string name="ui_media_off">미허용</string>
+    <string name="ui_yes">확인</string>
+    <string name="ui_partial">일부 허용</string>
+    <string name="ui_no_folders">등록된 폴더가 없습니다</string>
+    <string name="ui_sync">소리와 화면 맞추기</string>
+    <string name="ui_detail">%1$s\n%2$s\n%3$s</string>
+    <string name="ui_custom">직접 설정</string>
+
+    <string name="ui_cycle_speed">배속 순환</string>
+    <string name="ui_show_controls">재생 컨트롤</string>
+    <string name="ui_controls">조작</string>
+    <string name="ui_split">상하 나누기</string>
+    <string name="ui_unsplit">나누기 해제</string>
+    <string name="ui_pip">작은 창</string>
+    <string name="ui_pip_auto">홈으로 나갈 때 작은 창</string>
+    <string name="ui_no_pip">작은 창을 열 수 없습니다. 앱의 작은 창 권한을 확인해 주세요.</string>
+
+    <string name="surface_failure">영상 화면을 연결하지 못했습니다. 화면을 다시 열어 주세요.</string>
+
+    <string name="ui_quality">화질</string>
+    <string name="split_small">화면을 나누기에는 창이 너무 작습니다</string>
+    <string name="quality_default">기본</string>
+    <string name="quality_high">고화질</string>
+    <string name="quality_high_hint">고화질 · 절전이나 발열 중에는 기본</string>
+    <string name="speed_description">재생 속도 %1$s배</string>
+    <string name="decoder_hw">하드웨어</string>
+    <string name="decoder_sw">소프트웨어</string>
+    <string name="decoder_description">디코딩 %1$s</string>
+    <string name="subtitle_description">자막 %1$s</string>
+    <string name="subtitle_hidden">숨김</string>
+    <string name="aspect_original">원본 비율</string>
+    <string name="aspect_fill">화면 채움</string>
+    <string name="restart_required">엔진을 종료하지 못했습니다. 앱을 완전히 종료한 뒤 다시 실행해 주세요.</string>
+    <string name="eq_restore">이 파일에 이퀄라이저를 적용하지 못했습니다. 이전 소리로 되돌립니다.</string>
+    <string name="engine_interrupted">재생 엔진이 중단됐습니다. 파일을 다시 열어 주세요.</string>
+    <string name="reopen_file">파일을 다시 열어 주세요.</string>
+    <string name="subtitle_off_short">끔</string>
+    <string name="subtitle_number">자막 %1$s</string>
+    <string name="err_file">파일이 이동됐거나 접근 권한이 없습니다. 파일을 다시 선택해 주세요.</string>
+    <string name="err_device">재생 장치를 열지 못했습니다. 연결을 확인하고 다시 시도해 주세요.</string>
+    <string name="err_empty">재생할 내용이 없습니다. 다른 파일을 선택해 주세요.</string>
+    <string name="err_format">지원하지 않는 형식이거나 파일이 손상됐습니다. 다른 파일을 선택해 주세요.</string>
+    <string name="err_play">재생에 실패했습니다. 파일을 다시 열어 주세요.</string>
+    <string name="err_read">파일을 읽지 못했습니다. 저장소 연결을 확인해 주세요.</string>
+    <string name="err_engine">재생 엔진이 멈췄습니다. 파일을 다시 열어 주세요.</string>
+    <string name="audio_number">오디오 %1$s</string>
+    <string name="no_audio_tracks">오디오 트랙이 없습니다</string>
+    <string name="audio_track">오디오 트랙</string>
+    <string name="old_preset">이전 설정 %1$d</string>
+    <string name="night_mode">야간 모드 · 작은 소리도 잘 들리게</string>
+    <string name="match_volume">음량 맞추기 · 곡마다 크기가 다를 때</string>
+    <string name="gain_track">곡 기준</string>
+    <string name="gain_album">앨범 기준</string>
+    <string name="gain_hint">음량 정보가 있는 파일에만 적용됩니다.</string>
+    <string name="audio_delay">소리 지연</string>
+    <string name="music_sync">음악 화면 맞춤</string>
+    <string name="sound_reset">음향 초기화</string>
+    <string name="seconds">%1$d초</string>
+    <string name="reset_failed">설정을 초기화하지 못했습니다</string>
+    <string name="privacy_policy">개인정보처리방침</string>
+    <string name="browser_unavailable">이 링크를 열 수 있는 브라우저가 없습니다.</string>
+    <string name="quality_unavailable">고화질 필터를 사용할 수 없어 기본 화질로 돌아갑니다.</string>
+    <string name="quality_restore">일부 화질 설정을 복원하지 못했습니다.</string>
+    <string name="hw_unavailable">하드웨어 디코더를 사용할 수 없습니다.</string>
+    <string name="quality_stutter">영상이 끊겨 기본 화질로 돌아갑니다.</string>
+    <string name="format_8">8비트</string>
+    <string name="format_float">16비트 부동소수점</string>
+    <string name="format_10">10비트</string>
+    <string name="unknown">확인 불가</string>
+    <string name="video_info">영상  %1$s %2$s\n디코더  %3$s\n픽셀 형식  %4$s\n출력 버퍼  %5$s\n화질  %6$s</string>
+    <string name="tone_map">HDR → SDR 톤 매핑</string>
+    <string name="sub_commentary">해설</string>
+    <string name="licenses">오픈소스 라이선스</string>
+    <string name="license_error">라이선스를 열 수 없습니다.</string>
+</resources>
+

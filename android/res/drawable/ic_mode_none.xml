@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <!-- 다음 재생 없음: 오른쪽 화살표가 벽(정지 바)에 닿는 형태(→|) -->
+    <path android:fillColor="#FFFFFF" android:pathData="M3,11h8.17l-2.59,-2.59L10,7l5,5 -5,5 -1.41,-1.42L11.17,13H3z M18,6h2v12h-2z" />
+</vector>
