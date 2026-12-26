@@ -1,0 +1,10 @@
+/android/libs/
+/android/out/
+/android/engine/apfast/*.so
+/android/engine/apfast/*.tar.*
+*.keystore
+*.jks
+*.properties
+*.apk
+*.aab
+__pycache__/

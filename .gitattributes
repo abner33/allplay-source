@@ -1,0 +1,8 @@
+* text=auto
+*.sh text eol=lf
+android/engine/apfast/tools/* text eol=lf
+*.patch -text
+core/tests/data/** -text
+core/tests/media/** -text
+LICENSE -text
+android/assets/licenses/*.txt -text
