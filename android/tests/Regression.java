@@ -29,6 +29,17 @@ public class Regression extends Instrumentation {
     private int seconds;
     private MpvController core;
 
+    static void tracePosition(PlayerState state) {
+        Log.i("allplay.resume","event="+state.event+" attempt="+state.attempt+" entry="+state.entry
+                +" time="+state.timePos+" paused="+state.paused+" eof="+state.eofReached+" idle="+state.idle);
+    }
+
+    static void traceSession(MpvController player, android.media.session.PlaybackState published) {
+        long elapsed=SystemClock.elapsedRealtime()-published.getLastPositionUpdateTime();
+        long position=published.getPosition()+Math.round(elapsed*(double)published.getPlaybackSpeed());
+        Log.i("allplay.resume","sessionMs="+position+" mpvSec="+player.audioProperty("time-pos"));
+    }
+
     public static class Slow extends ContentProvider {
         @Override public boolean onCreate() { return true; }
         @Override public String getType(Uri u) { return "audio/mpeg"; }
@@ -211,7 +222,7 @@ public class Regression extends Instrumentation {
         throw new AssertionError("client survived SIGKILL");
     }
 
-    private String graph,video,hwdec;
+    private String graph,video,hevc,hwdec;
     private native void useFull(boolean full);
     private native double[] signalRows(NativeCore mpv);
     private int scene;
@@ -223,6 +234,7 @@ public class Regression extends Instrumentation {
         media = args.getString("media");
         graph=args.getString("graph","fast");
         video=args.getString("video","file:///sdcard/Movies/allplay_test/media/video.mp4");
+        hevc=args.getString("hevc");
         hwdec=args.getString("hwdec","mediacodec-copy");
         scenario = args.getString("scenario", "all");
         analysis=args.getString("extraction","on").equals("on");
@@ -462,7 +474,7 @@ public class Regression extends Instrumentation {
 
     private void screen() throws Exception {
         launch();
-        select("content://media/external/file/1000000104");
+        select(video);
         java.lang.reflect.Method add = MainActivity.class.getDeclaredMethod("addSubtitle", Uri.class);
         add.setAccessible(true);
         field(MainActivity.class,"pickerTarget").set(activity, core.getState());
@@ -801,6 +813,8 @@ public class Regression extends Instrumentation {
     private void partial() throws Exception {
         create();
         NativeCore mpv = (NativeCore) field(MpvController.class, "mpv").get(core);
+        // Leave unread packets even on a short song so stream-pos can prove continued I/O.
+        mpv.setPropertyString("demuxer-readahead-secs","1");
         loadedAt(0, () -> {
             core.applyPlaybackMode(MpvController.MODE_SEQUENTIAL);
             core.load(media, null, false);
@@ -822,8 +836,12 @@ public class Regression extends Instrumentation {
                     field(MpvController.class,"queued").getInt(core) == 50, "append gate");
             check(epoch == field(NativeCore.class,"minEpoch").getLong(mpv), "out-of-range cancelIo");
             until("pause event dropped", () -> core.getState().paused);
-            runOnMainSync(() -> { core.seekAbsolute(90); core.resumeByUser(); });
-            until("seek or tick lost", () -> !core.getState().paused && core.getTimePos() > 90.5);
+            double duration=core.getState().duration;
+            check(duration>=15,"partial needs at least 15 seconds of seekable audio");
+            double target=Math.min(90,duration*0.6);
+            runOnMainSync(() -> { core.seekAbsolute(target); core.resumeByUser(); });
+            until("seek or tick lost at "+target, () -> !core.getState().paused
+                    && core.getTimePos()>target+0.5 && core.getTimePos()<target+5);
             String after = mpv.getPropertyString("stream-pos");
             check(core.getState().attempt == attempt && before != null && after != null
                     && !after.equals(before), "stream read stalled");
@@ -1214,7 +1232,7 @@ public class Regression extends Instrumentation {
         android.app.PendingIntent stop = notificationAction(PlaybackService.ACTION_ALLPLAY_STOP);
         long id = core.serviceId;
         if (mode.equals("handoff")) {
-            runOnMainSync(() -> core.enqueue("content://media/external/file/1000000104"));
+            runOnMainSync(() -> core.enqueue(video));
             until("video not queued", () -> core.playlistCount()==2);
             loadedAt(1, core::playlistNext);
             until("audio session not retired", () -> !PlaybackService.isRunning() && core.serviceId != id);
@@ -1253,10 +1271,10 @@ public class Regression extends Instrumentation {
     private void endReplay() throws Exception {
         launch();
         runOnMainSync(() -> core.applyPlaybackMode(MpvController.MODE_SEQUENTIAL));
-        for (String url : new String[]{"content://media/external/file/1000000106",
-                "content://media/external/file/1000000104",media}) {
+        for (String url : hevc==null ? new String[]{video,media} : new String[]{hevc,video,media}) {
             loadedAt(0, () -> core.load(url,null,false));
             boolean audio = url.equals(media);
+            check(audio==core.getState().audioOnly && core.getState().duration>16, "endReplay sample type or duration");
             android.media.session.MediaController ctl = audio ? sessionController() : null;
             runOnMainSync(() -> core.seekAbsolute(13));
             until("initial seek", () -> core.getTimePos()>=12.9 && core.getTimePos()<16);
@@ -1311,8 +1329,7 @@ public class Regression extends Instrumentation {
         osd(activity.getString(R.string.eq_restore));
         graph.set(core, requested);
         check(failed.getBoolean(core) && core.hasMediaLoaded(), "bad filter not bypassed");
-        for(String url:new String[]{"content://media/external/file/1000000104",media,
-                "content://media/external/file/1000000104"}) {
+        for(String url:new String[]{video,media,video}) {
             loadedAt(0, () -> core.load(url,null,false));
             String marker = Long.toString(rev.getLong(core));
             until("EQ lost "+url, () -> marker.equals(mpv.getPropertyString("af-metadata/eq/allplay")));

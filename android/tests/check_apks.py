@@ -50,7 +50,7 @@ for test in ([False] if release else [False,True]):
     assert f"package: name='{app}'" in tags, tags.splitlines()[0]
     version=re.search(r"versionCode='(\d+)' versionName='([^']+)'",tags)
     assert version and version[2]==f"{int(version[1])/100:.2f}",tags.splitlines()[0]
-    assert version[1]=="201"
+    assert version[1]=="202"
     assert "application-label:'"+("allplay 시험" if test else "allplay")+"'" in tags
     assert "targetSdkVersion:'36'" in tags
     assert "application-debuggable" not in tags

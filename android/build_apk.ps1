@@ -149,8 +149,20 @@ if ($Regression) {
     $probe = 'String vo = getPropertyString("current-vo");'
     $copy = [IO.File]::ReadAllText($source).Replace($probe, 'String vo = Regression.observeVo(getPropertyString("current-vo"));')
     $copy = $copy.Replace('static final boolean DIAGNOSTICS = false;', 'static final boolean DIAGNOSTICS = true;')
+    $copy = $copy.Replace('controller.onSnapshot(s);', 'Regression.tracePosition(s); controller.onSnapshot(s);')
     [IO.File]::WriteAllText((Join-Path $PSScriptRoot "out/work/NativeCore.java"), $copy)
     $javaFiles = @($javaFiles | Where-Object { $_ -ne $source }) + @("out/work/NativeCore.java", "tests/Regression.java")
+    $source = $javaFiles | Where-Object { $_ -like '*\PlaybackService.java' }
+    $copy = [IO.File]::ReadAllText($source)
+    foreach ($action in 'onPlay','onPause','onSkipToNext','onSkipToPrevious') {
+        $copy = $copy.Replace("void $action() {",('void '+$action+'() { Log.i("allplay.resume","'+$action+'");'))
+    }
+    $copy = $copy.Replace('void onSeekTo(long pos) {','void onSeekTo(long pos) { Log.i("allplay.resume","seekTo="+pos);')
+    $copy = $copy.Replace('controller.togglePause();','{ Log.i("allplay.resume","toggle"); controller.togglePause(); }')
+    $copy = $copy.Replace('session.setPlaybackState(published);','Log.i("allplay.resume","publish="+positionMs+" state="+pbState); session.setPlaybackState(published);')
+    $copy = $copy.Replace('String artSig=', 'Regression.traceSession(controller,published); String artSig=')
+    [IO.File]::WriteAllText((Join-Path $PSScriptRoot "out/work/PlaybackService.java"), $copy)
+    $javaFiles = @($javaFiles | Where-Object { $_ -ne $source }) + "out/work/PlaybackService.java"
 }
 & javac -encoding utf-8 -nowarn --release 8 -cp $PLATFORM_JAR -d "out/work/classes" $javaFiles
 Assert-Exit "javac (src)"

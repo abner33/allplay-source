@@ -222,8 +222,22 @@ impl Snapshot {
         };
     }
 
+    // Missing time-pos is not a seek to zero. Overflow can change the playing entry.
+    fn time_fallback(&self, seeking: bool) -> Option<(i64, f64)> {
+        (self.loaded && !seeking && self.entry > 0).then_some((self.entry, self.time))
+    }
+
+    fn update_time(&mut self, pos: Option<f64>, previous: Option<(i64, f64)>) {
+        self.time = pos
+            .filter(|v| v.is_finite())
+            .unwrap_or_else(|| match previous {
+                Some((entry, time)) if self.loaded && self.entry == entry => time,
+                _ => 0.,
+            });
+    }
+
     // mpv owns data only until the next wait_event. STRING is char **.
-    unsafe fn update(&mut self, id: usize, p: &Property) {
+    unsafe fn update(&mut self, id: usize, p: &Property, seeking: bool) {
         let Some(&(_, format)) = PROPERTIES.get(id) else {
             return;
         };
@@ -252,7 +266,7 @@ impl Snapshot {
             }
         };
         match id {
-            0 => self.time = number(0.),
+            0 => self.update_time(valid.then(|| number(0.)), self.time_fallback(seeking)),
             1 => self.duration = number(0.),
             2 => self.speed = number(1.),
             3 => self.paused = flag(),
@@ -1192,6 +1206,7 @@ fn events(
             }
             24 => {
                 // Overflow loses one-shot events. Refresh live properties without inferring EOF.
+                let previous = s.time_fallback(seeking);
                 seeking = false;
                 tick = None;
                 recheck = None;
@@ -1206,9 +1221,7 @@ fn events(
                 s.seekable = get(h, c"seekable").as_deref() == Some("yes")
                     && !status.as_ref().is_some_and(|v| v.pipe.load(Relaxed));
                 s.loaded = get(h, c"file-format").is_some();
-                s.time = get(h, c"time-pos")
-                    .and_then(|x| x.parse().ok())
-                    .unwrap_or(0.);
+                s.update_time(get(h, c"time-pos").and_then(|x| x.parse().ok()), previous);
                 s.paused = get(h, c"pause").as_deref() == Some("yes");
                 s.buffering = get(h, c"paused-for-cache").as_deref() == Some("yes");
                 s.eof = false;
@@ -1265,7 +1278,7 @@ fn events(
                 if idle {
                     continue;
                 }
-                unsafe { s.update(e.userdata as usize, prop) }
+                unsafe { s.update(e.userdata as usize, prop, seeking) }
                 if s.eof
                     && (s.read_error || status.as_ref().is_some_and(|v| v.failed.load(Relaxed)))
                 {
@@ -1363,6 +1376,73 @@ fn events(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn missing_time_during_pause_and_resume() {
+        let mut s = Snapshot {
+            loaded: true,
+            attempt: 3,
+            entry: 7,
+            time: 15.352,
+            ..Default::default()
+        };
+        let mut prop = Property {
+            name: c"time-pos".as_ptr(),
+            format: 0,
+            data: ptr::null_mut(),
+        };
+        for paused in [true, false] {
+            s.paused = paused;
+            unsafe { s.update(0, &prop, false) };
+            assert_eq!(s.time, 15.352);
+        }
+        // A missing property during a seek must not restore the old position.
+        unsafe { s.update(0, &prop, true) };
+        assert_eq!(s.time, 0.);
+        let mut zero = 0.0_f64;
+        prop.format = DOUBLE;
+        prop.data = ptr::from_mut(&mut zero).cast();
+        for eof in [false, true] {
+            s.time = 50.;
+            s.eof = eof;
+            unsafe { s.update(0, &prop, false) };
+            assert_eq!(s.time, 0.);
+        }
+    }
+
+    #[test]
+    fn resync_only_keeps_time_for_same_loaded_entry() {
+        for (entry, loaded, seeking, expected) in [
+            (7, true, false, 15.352),
+            (8, true, false, 0.),
+            (0, true, false, 0.),
+            (7, false, false, 0.),
+            (7, true, true, 0.),
+        ] {
+            let mut s = Snapshot {
+                entry: 7,
+                loaded: true,
+                time: 15.352,
+                ..Default::default()
+            };
+            let old = s.time_fallback(seeking);
+            s.attempt += 1;
+            s.entry = entry;
+            s.loaded = loaded;
+            s.update_time(None, old);
+            assert_eq!(s.time, expected);
+            s.update_time(Some(0.), old);
+            assert_eq!(s.time, 0.);
+        }
+        // START, Idle and END clear loaded before another sample can arrive.
+        let s = Snapshot {
+            entry: 7,
+            time: 15.352,
+            ..Default::default()
+        };
+        assert!(s.time_fallback(false).is_none());
+    }
+
     #[test]
     fn shuffle_during_load() {
         use std::sync::mpsc::channel;
