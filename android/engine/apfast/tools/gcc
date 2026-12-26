@@ -1,0 +1,3 @@
+#!/bin/sh
+# 호스트 컴파일러 검사용. libavfilter를 만들 때는 실제로 쓰이지 않는다
+exec aarch64-linux-android26-clang "$@"

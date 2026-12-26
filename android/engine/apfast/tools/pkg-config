@@ -1,0 +1,15 @@
+#!/bin/sh
+# 원래 빌드에 있던 외부 라이브러리 셋(dav1d, libxml2, mbedtls)을 대신한다. libavfilter는 셋을 쓰지 않는다.
+# configure가 같은 config.h를 만들게 하는 것이 목적이고, 결과물에는 들어가지 않는다.
+for last; do :; done
+case "$*" in
+  *--version*) echo 0.29; exit 0;;
+esac
+name=${last%% *}
+case "$name" in dav1d|libxml-2.0|mbedtls) ;; *) echo "없음: $name" >&2; exit 1;; esac
+case "$*" in
+  *--exists*) exit 0;;
+  *--cflags*) echo "-I$APSTUB/include"; exit 0;;
+  *--libs*) echo "-L$APSTUB -lapstub"; exit 0;;
+esac
+exit 0

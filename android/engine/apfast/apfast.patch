@@ -1,0 +1,94 @@
+--- a/libavfilter/af_astats.c
++++ b/libavfilter/af_astats.c
+@@ -114,6 +114,7 @@
+     int measure_overall;
+     int is_float;
+     int is_double;
++    int apfast;
+ } AudioStatsContext;
+ 
+ #define OFFSET(x) offsetof(AudioStatsContext, x)
+@@ -153,6 +154,7 @@
+       { "Zero_crossings_rate"       , "", 0, AV_OPT_TYPE_CONST, {.i64=MEASURE_ZERO_CROSSINGS_RATE }, 0, 0, FLAGS, .unit = "measure" },
+       { "Abs_Peak_count"            , "", 0, AV_OPT_TYPE_CONST, {.i64=MEASURE_ABS_PEAK_COUNT      }, 0, 0, FLAGS, .unit = "measure" },
+     { "measure_overall", "Select the parameters which are measured overall", OFFSET(measure_overall), AV_OPT_TYPE_FLAGS, {.i64=MEASURE_ALL}, 0, UINT_MAX, FLAGS, .unit = "measure" },
++    { "apfast", "measure only RMS and peak of 7 packed float channels (2: one packed \"allplay\" tag)", OFFSET(apfast), AV_OPT_TYPE_INT, {.i64=0}, 0, 3, FLAGS },
+     { NULL }
+ };
+ 
+@@ -519,7 +521,8 @@
+         sigma_x2 += p->sigma_x2;
+         noise_floor = FFMAX(noise_floor, p->noise_floor);
+         noise_floor_count += p->noise_floor_count;
+-        p->entropy = calc_entropy(s, p);
++        if (s->apfast != 3)
++            p->entropy = calc_entropy(s, p);
+         entropy += p->entropy;
+         min_count += p->min_count;
+         max_count += p->max_count;
+@@ -723,12 +726,32 @@
+     return 0;
+ }
+ 
++#include "ap_measure.h"
+ static int filter_frame(AVFilterLink *inlink, AVFrame *buf)
+ {
+     AVFilterContext *ctx = inlink->dst;
+     AudioStatsContext *s = ctx->priv;
+     AVDictionary **metadata = &buf->metadata;
+ 
++    if (s->apfast == 1 || s->apfast == 2) {
++        if (inlink->format == AV_SAMPLE_FMT_FLT && buf->ch_layout.nb_channels == 7 &&
++            buf->nb_samples > 0 && buf->data[0]) {
++            double values[14];
++            ap_measure((const float *)buf->data[0], buf->nb_samples, values);
++            if (s->apfast == 2) {
++                char packed[384];
++                if (ap_pack(packed, sizeof(packed), values) == 0)
++                    av_dict_set(metadata, "allplay", packed, 0);
++            } else {
++                for (int c = 0; c < 7; c++) {
++                    set_meta(metadata, c+1, "Peak_level", "%f", values[c+7]);
++                    set_meta(metadata, c+1, "RMS_level", "%f", values[c]);
++                }
++            }
++        }
++        return ff_filter_frame(inlink->dst->outputs[0], buf);
++    }
++
+     if (s->reset_count > 0) {
+         if (s->nb_frames >= s->reset_count) {
+             reset_stats(s);
+--- /dev/null
++++ b/libavfilter/ap_measure.h
+@@ -0,0 +1,30 @@
++// Cost probe for 7 interleaved float bands. No ownership of the audio frame.
++#include <math.h>
++#include <stdio.h>
++static void ap_measure(const float *src, int count, double out[14])
++{
++    double power[7] = {0}, peak[7] = {0};
++    for (int i = 0; i < count; i++, src += 7) {
++        for (int c = 0; c < 7; c++) {
++            double x = src[c];
++            power[c] += x * x;
++            if (fabs(x) > peak[c])
++                peak[c] = fabs(x);
++        }
++    }
++    for (int c = 0; c < 7; c++) {
++        out[c] = 20 * log10(sqrt(power[c] / count));
++        out[7+c] = 20 * log10(peak[c]);
++    }
++}
++static int ap_pack(char *dst, size_t left, const double values[14])
++{
++    for (int c = 0; c < 14; c++) {
++        int n = snprintf(dst, left, c ? " %.6f" : "%.6f", values[c]);
++        if (n < 0 || (size_t)n >= left)
++            return -1;
++        dst += n;
++        left -= n;
++    }
++    return 0;
++}

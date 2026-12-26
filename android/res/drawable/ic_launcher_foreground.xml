@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ADOPTED CONCEPT — "Play, distilled"
+  A single white play triangle with softly rounded corners on a bold cobalt-indigo
+  field. No ring, no multicolor, no glow. The corners are rounded via a same-color
+  round stroke-join (reliable aapt1 geometry). The triangle's centroid sits at the
+  optical center (nudged slightly left so the right-pointing tip reads as centered).
+  Restraint over decoration: it reads instantly as "a player" and nothing else.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <path
+        android:pathData="M39,33 L77,54 L39,75 Z"
+        android:fillColor="#FFFFFF"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="9"
+        android:strokeLineJoin="round"
+        android:strokeLineCap="round" />
+</vector>

@@ -1,0 +1,154 @@
+{
+  "notice": {
+    "en": "This build uses the GPL configuration of mpv and FFmpeg. FFmpeg includes the allplay apfast modification. The links below point to upstream sources and the engine build scripts.",
+    "ko": "이 빌드는 mpv와 FFmpeg의 GPL 구성을 사용합니다. FFmpeg에는 allplay의 apfast 변경이 포함되어 있습니다. 아래 주소에서 원본 소스와 엔진 빌드 스크립트를 볼 수 있습니다.",
+    "ja": "このビルドでは mpv と FFmpeg の GPL 構成を使用しています。FFmpeg には allplay の apfast 変更が含まれます。以下のリンクは元のソースとエンジンのビルドスクリプトです。"
+  },
+  "source": "https://github.com/abner33/libmpv-android",
+  "components": [
+    {
+      "name": "allplay",
+      "license": "GPL-3.0-or-later",
+      "source": "https://github.com/abner33/allplay-source",
+      "files": ["GPLv3.txt"]
+    },
+    {
+      "name": "mpv 0.41.0",
+      "license": "GPL-2.0-or-later",
+      "source": "https://github.com/mpv-player/mpv/tree/v0.41.0",
+      "files": [
+        "mpv.txt",
+        "mpv-gpl.txt",
+        "mpv-lgpl.txt"
+      ]
+    },
+    {
+      "name": "FFmpeg 8.1.2 + apfast",
+      "license": "GPL-3.0-or-later",
+      "source": "https://ffmpeg.org/releases/ffmpeg-8.1.2.tar.xz",
+      "files": [
+        "FFmpeg.txt",
+        "GPLv3.txt",
+        "GPLv2.txt",
+        "LGPLv2.1.txt",
+        "LGPLv3.txt"
+      ]
+    },
+    {
+      "name": "libplacebo 7.360.1",
+      "license": "LGPL-2.1",
+      "source": "https://code.videolan.org/videolan/libplacebo/-/tree/v7.360.1",
+      "files": [
+        "libplacebo.txt"
+      ]
+    },
+    {
+      "name": "libass 0.17.5",
+      "license": "ISC",
+      "source": "https://github.com/libass/libass/tree/0.17.5",
+      "files": [
+        "libass.txt"
+      ]
+    },
+    {
+      "name": "FreeType 2.14.3",
+      "license": "FreeType Project License",
+      "credit": {
+        "en": "allplay is based in part on the work of the FreeType Team.",
+        "ko": "allplay는 FreeType 팀이 개발한 소프트웨어를 일부 사용합니다.",
+        "ja": "allplay は FreeType チームが開発したソフトウェアを一部使用しています。"
+      },
+      "copyright": "Portions of this software are copyright © 2026 The FreeType Project (https://freetype.org). All rights reserved.",
+      "source": "https://gitlab.freedesktop.org/freetype/freetype/-/tree/VER-2-14-3",
+      "files": [
+        "freetype.txt"
+      ]
+    },
+    {
+      "name": "HarfBuzz 14.2.1",
+      "license": "Old MIT",
+      "source": "https://github.com/harfbuzz/harfbuzz/tree/14.2.1",
+      "files": [
+        "harfbuzz.txt"
+      ]
+    },
+    {
+      "name": "FriBidi 1.0.16",
+      "license": "LGPL-2.1",
+      "source": "https://github.com/fribidi/fribidi/tree/v1.0.16",
+      "files": [
+        "fribidi.txt"
+      ]
+    },
+    {
+      "name": "Mbed TLS 3.6.7",
+      "license": "Apache-2.0 OR GPL-2.0-or-later",
+      "source": "https://github.com/Mbed-TLS/mbedtls/tree/v3.6.7",
+      "files": [
+        "mbedtls.txt"
+      ]
+    },
+    {
+      "name": "dav1d 1.5.4",
+      "license": "BSD-2-Clause",
+      "source": "https://code.videolan.org/videolan/dav1d/-/tree/1.5.4",
+      "files": [
+        "dav1d.txt"
+      ]
+    },
+    {
+      "name": "libxml2 2.15.3",
+      "license": "MIT",
+      "source": "https://gitlab.gnome.org/GNOME/libxml2/-/tree/v2.15.3",
+      "files": [
+        "libxml2.txt"
+      ]
+    },
+    {
+      "name": "Fontconfig 2.18.2",
+      "license": "Fontconfig",
+      "source": "https://gitlab.freedesktop.org/fontconfig/fontconfig/-/tree/2.18.2",
+      "files": [
+        "fontconfig.txt"
+      ]
+    },
+    {
+      "name": "libunibreak 7.0",
+      "license": "Zlib",
+      "source": "https://github.com/adah1972/libunibreak/tree/libunibreak_7_0",
+      "files": [
+        "libunibreak.txt"
+      ]
+    },
+    {
+      "name": "Lua 5.2.4",
+      "license": "MIT",
+      "source": "https://www.lua.org/ftp/lua-5.2.4.tar.gz",
+      "files": [
+        "lua.txt"
+      ]
+    },
+    {
+      "name": "LLVM libc++",
+      "license": "Apache-2.0 WITH LLVM-exception",
+      "source": "https://android.googlesource.com/toolchain/llvm-project/+/5e96669f06077099aa41290cdb4c5e6fa0f59349/libcxx/",
+      "files": [
+        "libcxx.txt"
+      ]
+    },
+    {
+      "name": "Material Icons",
+      "license": "Apache-2.0",
+      "source": "https://github.com/google/material-design-icons",
+      "files": ["Apache-2.0.txt"]
+    },
+    {
+      "name": "libmpv-android",
+      "license": "MIT",
+      "source": "https://github.com/abner33/libmpv-android",
+      "files": [
+        "mpv-bind.txt"
+      ]
+    }
+  ]
+}

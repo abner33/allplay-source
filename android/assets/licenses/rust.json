@@ -1,0 +1,225 @@
+[
+  {
+    "name": "bytes 1.12.2",
+    "license": "MIT",
+    "source": "https://crates.io/crates/bytes/1.12.2",
+    "files": [
+      "bytes-1.12.2-LICENSE.txt"
+    ]
+  },
+  {
+    "name": "cesu8 1.1.0",
+    "license": "Apache-2.0/MIT",
+    "source": "https://crates.io/crates/cesu8/1.1.0",
+    "files": [
+      "cesu8-1.1.0-COPYRIGHT-RUST.txt",
+      "cesu8-note.txt",
+      "Apache-2.0.txt",
+      "Rust-MIT.txt"
+    ]
+  },
+  {
+    "name": "cfg-if 1.0.5",
+    "license": "MIT OR Apache-2.0",
+    "source": "https://crates.io/crates/cfg-if/1.0.5",
+    "files": [
+      "Apache-2.0.txt",
+      "cfg-if-1.0.5-LICENSE-MIT.txt"
+    ]
+  },
+  {
+    "name": "combine 4.6.10",
+    "license": "MIT",
+    "source": "https://crates.io/crates/combine/4.6.10",
+    "files": [
+      "combine-4.6.10-LICENSE.txt"
+    ]
+  },
+  {
+    "name": "encoding_rs 0.8.44",
+    "license": "(Apache-2.0 OR MIT) AND BSD-3-Clause",
+    "source": "https://crates.io/crates/encoding_rs/0.8.44",
+    "files": [
+      "encoding_rs-0.8.44-COPYRIGHT.txt",
+      "encoding_rs-0.8.44-LICENSE-APACHE.txt",
+      "encoding_rs-0.8.44-LICENSE-MIT.txt",
+      "encoding_rs-0.8.44-LICENSE-WHATWG.txt"
+    ]
+  },
+  {
+    "name": "jni 0.21.1",
+    "license": "MIT/Apache-2.0",
+    "source": "https://crates.io/crates/jni/0.21.1",
+    "files": [
+      "Apache-2.0.txt",
+      "jni-0.21.1-LICENSE-MIT.txt"
+    ]
+  },
+  {
+    "name": "jni-sys 0.3.1",
+    "license": "MIT OR Apache-2.0",
+    "source": "https://crates.io/crates/jni-sys/0.3.1",
+    "files": [
+      "jni-sys-0.3.1-LICENSE-APACHE.txt",
+      "jni-sys-0.3.1-LICENSE-MIT.txt"
+    ]
+  },
+  {
+    "name": "jni-sys 0.4.1",
+    "license": "MIT OR Apache-2.0",
+    "source": "https://crates.io/crates/jni-sys/0.4.1",
+    "files": [
+      "jni-sys-0.3.1-LICENSE-APACHE.txt",
+      "jni-sys-0.3.1-LICENSE-MIT.txt"
+    ]
+  },
+  {
+    "name": "jni-sys-macros 0.4.1",
+    "license": "MIT OR Apache-2.0",
+    "source": "https://crates.io/crates/jni-sys-macros/0.4.1",
+    "files": [
+      "jni-sys-0.3.1-LICENSE-APACHE.txt",
+      "jni-sys-0.3.1-LICENSE-MIT.txt"
+    ]
+  },
+  {
+    "name": "libc 0.2.192",
+    "license": "MIT OR Apache-2.0",
+    "source": "https://crates.io/crates/libc/0.2.192",
+    "files": [
+      "libc-0.2.192-LICENSE-APACHE.txt",
+      "libc-0.2.192-LICENSE-MIT.txt"
+    ]
+  },
+  {
+    "name": "log 0.4.35",
+    "license": "MIT OR Apache-2.0",
+    "source": "https://crates.io/crates/log/0.4.35",
+    "files": [
+      "Apache-2.0.txt",
+      "log-0.4.35-LICENSE-MIT.txt"
+    ]
+  },
+  {
+    "name": "memchr 2.8.4",
+    "license": "Unlicense OR MIT",
+    "source": "https://crates.io/crates/memchr/2.8.4",
+    "files": [
+      "memchr-2.8.4-COPYING.txt",
+      "memchr-2.8.4-LICENSE-MIT.txt",
+      "Unlicense.txt"
+    ]
+  },
+  {
+    "name": "multiversion_no_op 1.0.0",
+    "license": "Apache-2.0 OR MIT",
+    "source": "https://crates.io/crates/multiversion_no_op/1.0.0",
+    "files": [
+      "multiversion_no_op-1.0.0-COPYRIGHT.txt",
+      "encoding_rs-0.8.44-LICENSE-APACHE.txt",
+      "encoding_rs-0.8.44-LICENSE-MIT.txt"
+    ]
+  },
+  {
+    "name": "proc-macro2 1.0.107",
+    "license": "MIT OR Apache-2.0",
+    "source": "https://crates.io/crates/proc-macro2/1.0.107",
+    "files": [
+      "libc-0.2.192-LICENSE-APACHE.txt",
+      "proc-macro2-1.0.107-LICENSE-MIT.txt"
+    ]
+  },
+  {
+    "name": "quote 1.0.47",
+    "license": "MIT OR Apache-2.0",
+    "source": "https://crates.io/crates/quote/1.0.47",
+    "files": [
+      "libc-0.2.192-LICENSE-APACHE.txt",
+      "proc-macro2-1.0.107-LICENSE-MIT.txt"
+    ]
+  },
+  {
+    "name": "rustversion 1.0.23",
+    "license": "MIT OR Apache-2.0",
+    "source": "https://crates.io/crates/rustversion/1.0.23",
+    "files": [
+      "libc-0.2.192-LICENSE-APACHE.txt",
+      "proc-macro2-1.0.107-LICENSE-MIT.txt"
+    ]
+  },
+  {
+    "name": "same-file 1.0.6",
+    "license": "Unlicense/MIT",
+    "source": "https://crates.io/crates/same-file/1.0.6",
+    "files": [
+      "memchr-2.8.4-COPYING.txt",
+      "same-file-1.0.6-LICENSE-MIT.txt",
+      "Unlicense.txt"
+    ]
+  },
+  {
+    "name": "scopeguard 1.2.0",
+    "license": "MIT OR Apache-2.0",
+    "source": "https://crates.io/crates/scopeguard/1.2.0",
+    "files": [
+      "Apache-2.0.txt",
+      "scopeguard-1.2.0-LICENSE-MIT.txt"
+    ]
+  },
+  {
+    "name": "simdutf8 0.1.5",
+    "license": "MIT OR Apache-2.0",
+    "source": "https://crates.io/crates/simdutf8/0.1.5",
+    "files": [
+      "simdutf8-0.1.5-LICENSE-Apache.txt",
+      "simdutf8-0.1.5-LICENSE-MIT.txt"
+    ]
+  },
+  {
+    "name": "syn 2.0.119",
+    "license": "MIT OR Apache-2.0",
+    "source": "https://crates.io/crates/syn/2.0.119",
+    "files": [
+      "libc-0.2.192-LICENSE-APACHE.txt",
+      "proc-macro2-1.0.107-LICENSE-MIT.txt"
+    ]
+  },
+  {
+    "name": "thiserror 1.0.69",
+    "license": "MIT OR Apache-2.0",
+    "source": "https://crates.io/crates/thiserror/1.0.69",
+    "files": [
+      "libc-0.2.192-LICENSE-APACHE.txt",
+      "proc-macro2-1.0.107-LICENSE-MIT.txt"
+    ]
+  },
+  {
+    "name": "thiserror-impl 1.0.69",
+    "license": "MIT OR Apache-2.0",
+    "source": "https://crates.io/crates/thiserror-impl/1.0.69",
+    "files": [
+      "libc-0.2.192-LICENSE-APACHE.txt",
+      "proc-macro2-1.0.107-LICENSE-MIT.txt"
+    ]
+  },
+  {
+    "name": "unicode-ident 1.0.27",
+    "license": "(MIT OR Apache-2.0) AND Unicode-3.0",
+    "source": "https://crates.io/crates/unicode-ident/1.0.27",
+    "files": [
+      "libc-0.2.192-LICENSE-APACHE.txt",
+      "proc-macro2-1.0.107-LICENSE-MIT.txt",
+      "unicode-ident-1.0.27-LICENSE-UNICODE.txt"
+    ]
+  },
+  {
+    "name": "walkdir 2.5.1",
+    "license": "Unlicense/MIT",
+    "source": "https://crates.io/crates/walkdir/2.5.1",
+    "files": [
+      "memchr-2.8.4-COPYING.txt",
+      "memchr-2.8.4-LICENSE-MIT.txt",
+      "Unlicense.txt"
+    ]
+  }
+]
