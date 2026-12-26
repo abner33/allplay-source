@@ -1,0 +1,17 @@
+<SAMI>
+<HEAD>
+<TITLE>allplay CP949 SAMI 시험</TITLE>
+<STYLE TYPE="text/css"><!--
+P { margin-left:8pt; margin-right:8pt; font-family:Gulim; }
+.KRCC { Name:한국어; lang:ko-KR; SAMIType:CC; }
+--></STYLE>
+</HEAD>
+<BODY>
+<SYNC Start=1000><P Class=KRCC>안녕하세요, 반갑습니다.
+<SYNC Start=3500><P Class=KRCC>&nbsp;
+<SYNC Start=4000><P Class=KRCC>오늘 날씨가 맑고 바람이 시원합니다.
+<SYNC Start=6500><P Class=KRCC>&nbsp;
+<SYNC Start=7000><P Class=KRCC>확장 한글 시험: 똠방각하 뷁햏 (12:34)
+<SYNC Start=9500><P Class=KRCC>&nbsp;
+</BODY>
+</SAMI>

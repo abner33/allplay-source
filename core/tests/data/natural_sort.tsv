@@ -1,0 +1,27 @@
+id	category	inputs	expected_order	tie_break_rule	reason
+NS01	basic_num	10화.mp4;2화.mp4;1화.mp4;20화.mp4	1화.mp4;2화.mp4;10화.mp4;20화.mp4	numeric_value	기본 자연 정렬(2화 < 10화)
+NS02	basic_num	ep10.mkv;ep2.mkv;ep1.mkv;ep9.mkv	ep1.mkv;ep2.mkv;ep9.mkv;ep10.mkv	numeric_value	영문 접두사 + 숫자
+NS03	leading_zero	01.mp4;02.mp4;10.mp4;2.mp4	01.mp4;02.mp4;2.mp4;10.mp4	numeric_then_longer_raw	수치(1 < 2 = 2 < 10) 순이며 수치가 같으면 선행 0이 더 긴 원문(02 < 2)을 먼저 배치
+NS04	leading_zero	ep01.mkv;ep02.mkv;ep10.mkv;ep003.mkv	ep01.mkv;ep02.mkv;ep003.mkv;ep10.mkv	numeric_value	선행 0 자릿수가 달라도 수치 값(1 < 2 < 3 < 10) 순
+NS05	season_ep	S02E01.mkv;S01E10.mkv;S01E02.mkv;S01E01.mkv	S01E01.mkv;S01E02.mkv;S01E10.mkv;S02E01.mkv	multi_numeric_segments	시즌·에피소드 다중 숫자 구간 순차 비교
+NS06	season_ep_zero	S1E2.mkv;S01E02.mkv;S1E10.mkv	S01E02.mkv;S1E2.mkv;S1E10.mkv	numeric_then_longer_raw	수치(1,2)가 동일하면 선행 0이 있는 원문(S01E02)을 먼저 배치
+NS07	ep_vol_part	Vol.10.mp4;Vol.2.mp4;Vol.2.10.mp4;Vol.2.2.mp4	Vol.2.mp4;Vol.2.2.mp4;Vol.2.10.mp4;Vol.10.mp4	segment_order	점(.)으로 구분된 다중 버전/권·절 번호 자연 정렬
+NS08	ep_label	EP10.mp4;EP2.mp4;ep03.mp4;Ep1.mp4	Ep1.mp4;EP2.mp4;ep03.mp4;EP10.mp4	case_insensitive_then_numeric	대소문자 무시 비교(ep==EP==Ep) + 숫자 값 정렬
+NS09	huge_int	file_1000000000000000000000.mp4;file_999999999999999999999.mp4;file_2.mp4	file_2.mp4;file_999999999999999999999.mp4;file_1000000000000000000000.mp4	bigint_string_compare	u64 초과 숫자(21~22자리) 오버플로 없이 선행 0 제거 길이→사전순 비교
+NS10	ext_split	Movie 2.mp4;Movie.mp4;Movie2.mp4	Movie.mp4;Movie 2.mp4;Movie2.mp4	stem_before_ext	확장자를 분리해 stem 먼저 비교해야 Movie.mp4가 맨 앞에 온다(점 '.' ASCII 46과 공백 32 혼동 방지)
+NS11	case_mix	c10.mp4;B2.mp4;a1.mp4;a10.mp4;A2.mp4	a1.mp4;A2.mp4;a10.mp4;B2.mp4;c10.mp4	case_insensitive	영문 대소문자 무시(ASCII fold) 후 숫자 비교
+NS12	hangul_mix	나1.mp4;가10.mp4;가2.mp4;가1.mp4	가1.mp4;가2.mp4;가10.mp4;나1.mp4	unicode_scalar_then_numeric	한글 음절(가 < 나) + 숫자 자연 정렬
+NS13	numbered_prefix	10. 엔딩.mp4;2. 본편.mp4;1. 인트로.mp4	1. 인트로.mp4;2. 본편.mp4;10. 엔딩.mp4	numeric_value	앞번호 제목 형식 자연 정렬
+NS14	brackets	[특전] 10화.mkv;[특전] 2화.mkv;[본편] 10화.mkv;[본편] 2화.mkv	[본편] 2화.mkv;[본편] 10화.mkv;[특전] 2화.mkv;[특전] 10화.mkv	unicode_scalar_then_numeric	대괄호 태그 그룹 유지 + 내부 회차 자연 정렬
+NS15	parens	track (10).mp3;track (2).mp3;track (1).mp3;track.mp3	track.mp3;track (1).mp3;track (2).mp3;track (10).mp3	shorter_prefix_first	공통 접두사 track 뒤가 짧은 쪽(확장자 분리 stem 끝)을 먼저 배치
+NS16	date_iso	2025-1-1.mp4;2024-1-10.mp4;2024-02-01.mp4;2024-1-9.mp4	2024-1-9.mp4;2024-1-10.mp4;2024-02-01.mp4;2025-1-1.mp4	multi_numeric_segments	날짜 구간(연-월-일)의 선행 0 유무 혼재 정렬
+NS17	no_num_vs_num	ab.mp4;a10.mp4;a2.mp4;a1.mp4;a.mp4	a.mp4;a1.mp4;a2.mp4;a10.mp4;ab.mp4	digit_before_letter	동일 접두사 a 뒤: 끝 < 숫자 < 영문자(ASCII '1'<'b')
+NS18	ext_tiebreak	ep01.mp4;ep01.mkv;ep01.avi	ep01.avi;ep01.mkv;ep01.mp4	stem_equal_ext_lex	stem이 완전히 같을 때만 확장자 소문자 사전순 tie-break
+NS19	separator_tie	ep-2.mp4;ep_2.mp4;ep 2.mp4	ep 2.mp4;ep-2.mp4;ep_2.mp4	unicode_scalar	공백(0x20) < 하이픈(0x2D) < 밑줄(0x5F)
+NS20	negative_like	clip-10.mp4;clip-2.mp4;clip-1.mp4	clip-1.mp4;clip-2.mp4;clip-10.mp4	hyphen_is_separator	하이픈(-)은 음수 부호가 아닌 구분자로 취급(파일명 관례)
+NS21	zero_only	a00.mp4;a0.mp4;a1.mp4	a00.mp4;a0.mp4;a1.mp4	numeric_then_longer_raw	모두 수치 0이면 선행 0이 더 긴 원문(a00)을 먼저 배치
+NS22	multi_folder	Season 10/ep1.mkv;Season 2/ep10.mkv;Season 2/ep2.mkv;Season 1/ep1.mkv	Season 1/ep1.mkv;Season 2/ep2.mkv;Season 2/ep10.mkv;Season 10/ep1.mkv	path_segment_natural	상대 경로 비교 시 폴더 세그먼트별 자연 정렬(Season 2 < Season 10)
+NS23	case_tiebreak	Ep01.mp4;ep01.mp4	Ep01.mp4;ep01.mp4	case_insensitive_then_raw_byte	대소문자 무시 동일 시 원문 UTF-8 바이트순('E' 0x45 < 'e' 0x65)으로 안정적 결정
+NS24	part_word	Part 10.mp4;Part 2.mp4;Part 1.mp4	Part 1.mp4;Part 2.mp4;Part 10.mp4	numeric_value	영문 단어 + 공백 + 숫자
+NS25	leading_space_num	010.mp4;9.mp4;002.mp4;1.mp4	1.mp4;002.mp4;9.mp4;010.mp4	numeric_value	숫자만으로 된 파일명(1 < 2 < 9 < 10)
+NS26	decimal_name	v1.10.mp4;v1.2.mp4;v1.02.mp4;v1.1.mp4	v1.1.mp4;v1.02.mp4;v1.2.mp4;v1.10.mp4	numeric_then_longer_raw	점(.) 구분 수치 비교, 02와 2는 수치 같아 선행 0 있는 v1.02 우선
