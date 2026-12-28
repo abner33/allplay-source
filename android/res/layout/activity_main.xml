@@ -80,7 +80,7 @@
             android:textSize="13sp" />
     </LinearLayout>
 
-    <!-- 상단 바: 제목 + HW/SW · 자막 · 화면비 -->
+    <!-- 상단 바: 제목 + 자막 · 화면비 -->
     <LinearLayout
         android:id="@+id/top_bar"
         android:layout_width="match_parent"
@@ -158,16 +158,6 @@
             android:contentDescription="@string/cd_more"
             android:scaleType="centerInside"
             android:src="@drawable/ic_more"
-            android:tint="#FFFFFF" />
-
-        <ImageButton
-            android:id="@+id/btn_hwdec"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/cd_hwdec"
-            android:scaleType="centerInside"
-            android:src="@drawable/ic_hwdec_hw"
             android:tint="#FFFFFF" />
 
     </LinearLayout>

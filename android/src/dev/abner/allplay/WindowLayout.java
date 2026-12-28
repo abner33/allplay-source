@@ -21,8 +21,8 @@ final class WindowLayout {
     }
     static int shortcuts(int width,int height,int badge){
         if(width<=height)return 0;
-        // 16 padding + 52 back + 48 decoder + 48 more. Title yields first.
-        return Math.max(0,Math.min(3,(width-164-badge)/48));
+        // 16 padding + 52 back + 48 more. Title yields first.
+        return Math.max(0,Math.min(3,(width-116-badge)/48));
     }
     static boolean canSplit(int width,int height){
         return width>=280 && height>=(width>=388?320:416);

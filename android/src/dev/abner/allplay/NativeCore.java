@@ -82,6 +82,14 @@ final class NativeCore {
     native int surfaceFormat(android.view.Surface surface);
     native void nextSound(int[] values,int mode);
     native int soundRate();
+    native void configureDecoders(String rows,String failures);
+    native int checkVideo(long attempt,long entry,long now,boolean high,boolean reset);
+    native int decoderReason();
+    native String decoderCache();
+    void scheduleDecoder(Runnable task,long delay){
+        ORDER.schedule(()->{if(!closing)task.run();},delay,java.util.concurrent.TimeUnit.MILLISECONDS);
+    }
+    void decoderTask(Runnable task){ORDER.execute(()->{if(!closing)task.run();});}
     native boolean adoptSound(String graph,boolean extract);
     native String sound(int[] before,int[] after);
     native boolean audioFilters(String eq,boolean extract);
@@ -220,7 +228,7 @@ final class NativeCore {
     static final ExecutorService METADATA = pool(2);
     // All index-changing commands share one worker. Explicit appends may be
     // waiting for their input without blocking relative moves in the live list.
-    private static final ExecutorService ORDER = Executors.newSingleThreadExecutor();
+    private static final java.util.concurrent.ScheduledExecutorService ORDER = Executors.newSingleThreadScheduledExecutor();
     private static final ExecutorService COMMANDS = Executors.newSingleThreadExecutor();
     private static final ExecutorService SUBTITLES = new ThreadPoolExecutor(
             1,1,0,TimeUnit.SECONDS,new ArrayBlockingQueue<>(8));

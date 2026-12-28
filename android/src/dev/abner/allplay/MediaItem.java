@@ -6,6 +6,8 @@ final class MediaItem {
     final long size, modified;
     final double duration;
     String historyKey;
+    String volumeVersion;
+    long generation=-1;
     boolean needsPermission;
     double position;
 

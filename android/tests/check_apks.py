@@ -10,6 +10,16 @@ import json
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+def dex_methods(data):
+    def u32(i):return struct.unpack_from("<I",data,i)[0]
+    def string(i):
+        k=u32(u32(60)+4*i)
+        while data[k]&128:k+=1
+        return data[k+1:data.index(b"\0",k+1)]
+    for i in range(u32(88)):
+        cls,proto,name=struct.unpack_from("<HHI",data,u32(92)+8*i)
+        yield string(u32(u32(68)+4*cls)),string(name)
+
 root=Path(__file__).resolve().parents[1]
 out=root/"out"
 bt=Path(os.environ["LOCALAPPDATA"])/"Android/Sdk/build-tools/36.0.0"
@@ -50,11 +60,14 @@ for test in ([False] if release else [False,True]):
     assert f"package: name='{app}'" in tags, tags.splitlines()[0]
     version=re.search(r"versionCode='(\d+)' versionName='([^']+)'",tags)
     assert version and version[2]==f"{int(version[1])/100:.2f}",tags.splitlines()[0]
-    assert version[1]=="202"
+    assert version[1]=="203"
     assert "application-label:'"+("allplay 시험" if test else "allplay")+"'" in tags
     assert "targetSdkVersion:'36'" in tags
     assert "application-debuggable" not in tags
-    assert "android.permission.POST_NOTIFICATIONS" not in tags
+    permissions=set(re.findall(r"uses-permission(?:-sdk-23)?: name='([^']+)'",tags))
+    assert permissions=={"android.permission."+name for name in (
+        "INTERNET","READ_MEDIA_VIDEO","READ_MEDIA_VISUAL_USER_SELECTED","READ_MEDIA_AUDIO",
+        "READ_EXTERNAL_STORAGE","FOREGROUND_SERVICE","FOREGROUND_SERVICE_MEDIA_PLAYBACK","WAKE_LOCK")},permissions
     xml=dump("xmltree","AndroidManifest.xml")
     assert re.search(r'android:supportsPictureInPicture\([^)]+\)=\(type 0x12\)0xffffffff',xml)
     assert '="androidx.window.extensions"' in xml
@@ -70,7 +83,7 @@ for test in ([False] if release else [False,True]):
         assert re.search(r'android:targetPackage\([^)]+\)="dev.abner.allplay.test"',xml)
         assert '="dev.abner.allplay.Regression"' in xml
         assert '="dev.abner.allplay.test.slow"' in xml
-    for activity in ["MainActivity","LibraryActivity","PlaybackService","SettingsActivity","LicenseActivity"]:
+    for activity in ["MainActivity","LibraryActivity","PlaybackService","SettingsActivity","LicenseActivity","StorageActivity"]:
         assert '="dev.abner.allplay.'+activity+'"' in xml
     patterns=set(re.findall(r'android:pathPattern\([^)]+\)="([^"]+)"',xml))
     suffixes=set(re.findall(r'android:pathSuffix\([^)]+\)="([^"]+)"',xml))
@@ -99,6 +112,10 @@ for test in ([False] if release else [False,True]):
                 body=z.read("assets/licenses/"+f)
                 assert body==(root/"assets/licenses"/f).read_bytes() and body.decode().strip(),f
         dex=b"".join(z.read(p) for p in z.namelist() if p.endswith(".dex"))
+        refs=[ref for p in z.namelist() if p.endswith(".dex") for ref in dex_methods(z.read(p))]
+        assert (b"Landroid/provider/MediaStore;",b"createTrashRequest") in refs
+        assert not any(name in (b"createDeleteRequest",b"deleteDocument") or
+            (owner==b"Landroid/content/ContentResolver;" and name==b"delete") for owner,name in refs)
         settings=(root/"src/dev/abner/allplay/SettingsActivity.java").read_text(encoding="utf8")
         privacy=re.search(r'PRIVACY_URL\s*=\s*"(https://[^"]+)"',settings)[1]
         assert privacy.encode() in dex
@@ -108,7 +125,7 @@ for test in ([False] if release else [False,True]):
         if hashlib.sha256(z.read("lib/arm64-v8a/libavfilter.so")).hexdigest()!="7a7ff54b43da83fb36852b92b97a8eb435669d1e8a299a82adf806f07348db14":
             raise RuntimeError(f"wrong libavfilter in {apk}")
         native=z.read("lib/arm64-v8a/liballplay_core.so")
-        for token in [b"Regression_signalRows",b"Regression_useFull",b"allplay-viz",b"start v=1 scene=",b"stat sec=",b"f n=",b"a t="]:
+        for token in [b"Regression_forceDecoder",b"Regression_switchTime",b"Regression_signalRows",b"Regression_useFull",b"allplay-viz",b"start v=1 scene=",b"stat sec=",b"f n=",b"a t="]:
             assert (token in native)==test,token
         assert b"allplay-measure" in dex
         for token in (b"FILE_LOADED attempt=",b"END_FILE reason=",b"Provider open failed",
@@ -140,19 +157,7 @@ for test in ([False] if release else [False,True]):
                 align=[h[-1] for h in loads if h[0]==1]
                 assert align and min(align)>=16384,(name,align)
             # Only the measurement's Log.i call may survive in app DEX.
-            methods=[]
-            for n in generated.namelist():
-                if not n.endswith(".dex"): continue
-                data=generated.read(n)
-                def u32(i):return struct.unpack_from("<I",data,i)[0]
-                def string(i):
-                    k=u32(u32(60)+4*i)
-                    while data[k]&128:k+=1
-                    return data[k+1:data.index(b"\0",k+1)]
-                for i in range(u32(88)):
-                    cls,proto,name=struct.unpack_from("<HHI",data,u32(92)+8*i)
-                    if string(u32(u32(68)+4*cls))==b"Landroid/util/Log;":
-                        methods.append(string(name))
+            methods=[name for cls,name in refs if cls==b"Landroid/util/Log;"]
             assert methods==[b"i"],methods
             assert b"__android_log_write" not in native
             print("PASS release ELF, ZIP, native hashes, non-debuggable, measurement only")

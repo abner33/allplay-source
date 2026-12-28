@@ -25,11 +25,22 @@ public class Regression extends Instrumentation {
     private static String media;
     private static volatile boolean recoverFiles;
     private String scenario;
+    private Bundle fixture;
     private boolean analysis;
     private int seconds;
     private MpvController core;
 
+    private native long switchTime(NativeCore mpv);
+    private static volatile long loadedMs,frozenMs,firstMs,resumedMs;
     static void tracePosition(PlayerState state) {
+        long stamp=SystemClock.elapsedRealtime();
+        if(state.event==8)loadedMs=stamp;
+        if(state.event==0){
+            if(state.timePos>0 && firstMs==0)firstMs=stamp;
+            if(state.timePos>=2.5 && state.timePos<3 && frozenMs==0)
+                frozenMs=stamp+Math.round((3-state.timePos)*1000);
+            if(state.timePos>=3 && resumedMs==0)resumedMs=stamp;
+        }
         Log.i("allplay.resume","event="+state.event+" attempt="+state.attempt+" entry="+state.entry
                 +" time="+state.timePos+" paused="+state.paused+" eof="+state.eofReached+" idle="+state.idle);
     }
@@ -223,6 +234,7 @@ public class Regression extends Instrumentation {
     }
 
     private String graph,video,hevc,hwdec;
+    private native void forceDecoder(NativeCore mpv,int mode);
     private native void useFull(boolean full);
     private native double[] signalRows(NativeCore mpv);
     private int scene;
@@ -232,11 +244,14 @@ public class Regression extends Instrumentation {
         SLOW="content://"+getTargetContext().getPackageName()+".slow/";
         proxyUri=Uri.parse("content://"+getTargetContext().getPackageName()+".proxy/");
         media = args.getString("media");
+        FILE="file:///sdcard/Movies/"+("yes".equals(args.getString("fixture203"))?
+            "allplay_test_203/solo/":"allplay_test/")+"track1.mp3";
         graph=args.getString("graph","fast");
         video=args.getString("video","file:///sdcard/Movies/allplay_test/media/video.mp4");
         hevc=args.getString("hevc");
         hwdec=args.getString("hwdec","mediacodec-copy");
         scenario = args.getString("scenario", "all");
+        if("trash".equals(scenario))fixture=args;
         analysis=args.getString("extraction","on").equals("on");
         scene=java.util.Arrays.asList(MusicScenes.NAMES).indexOf(args.getString("scene","space"));
         trace="1".equals(args.getString("trace","0"));
@@ -247,7 +262,7 @@ public class Regression extends Instrumentation {
     private static int mediaFds() {
         int count = 0;
         for (File f : new File("/proc/self/fd").listFiles()) {
-            try { if (Os.readlink(f.getAbsolutePath()).contains("/allplay_test/")) count++; }
+            try { if (Os.readlink(f.getAbsolutePath()).contains("/allplay_test")) count++; }
             catch (Exception ignored) {}
         }
         return count;
@@ -373,7 +388,7 @@ public class Regression extends Instrumentation {
     }
 
     private MainActivity activity;
-    private static final String FILE = "file:///sdcard/Movies/allplay_test/track1.mp3";
+    private static String FILE;
     private static String SLOW;
 
     private void launch() {
@@ -1129,11 +1144,98 @@ public class Regression extends Instrumentation {
         close();
     }
 
+    // Cut just the video stream after measuring the active output. Audio must keep moving.
+    private void pictureTest() throws Exception {
+        launch();
+        NativeCore mpv=core.subtitleCore();
+        boolean first=scenario.equals("decoderFirst");
+        String filter=first?"lavfi=[select=0]":"lavfi=[select='lt(t,3)']";
+        check(mpv.set("vf","@stall:"+filter,false),"set select");
+        runOnMainSync(()->activity.onNewIntent(new android.content.Intent(android.content.Intent.ACTION_VIEW,Uri.parse(media))));
+        until("no Loaded during injected decoder failure",8000,()->core.getState().duration>=60);
+        check("mediacodec-copy".equals(mpv.getPropertyString("hwdec-current")),"not initially copy");
+        long attempt=core.getState().attempt;
+        String aid=mpv.getPropertyString("aid"),sid=mpv.getPropertyString("sid");
+        boolean blocked=false;
+        // A known-bad direct path makes SW the next real route. No property inputs are mocked.
+        String profile=mpv.getPropertyString("current-tracks/video/codec-profile");
+        check(profile!=null,"missing test AVC profile");
+        mpv.configureDecoders("?","h264:"+profile.toLowerCase(java.util.Locale.ROOT)+":8:1:2");
+        while(SystemClock.elapsedRealtime()-loadedMs<24000 && switchTime(mpv)==0){
+            if(!blocked){
+                if(first)blocked=mpv.getPropertyBoolean("seeking");
+                else if(frozenMs>0){
+                    String audio=mpv.getPropertyString("audio-pts"),pos=mpv.getPropertyString("time-pos");
+                    blocked=audio!=null&&pos!=null&&Double.parseDouble(audio)>Double.parseDouble(pos)+1;
+                }
+            }
+            SystemClock.sleep(100);
+        }
+        long sent=switchTime(mpv);
+        until("no software restart",()->"no".equals(mpv.getPropertyString("hwdec-current")));
+        check(blocked && mpv.decoderReason()==5 && "no".equals(mpv.getPropertyString("hwdec-current")),"stall not recovered");
+        check(!mpv.getPropertyString("vf").contains("stall"),"filter still active");
+        until("no restart",()->core.getTimePos()>(first?.5:3.5)&&!core.getState().paused);
+        long from=first?loadedMs:frozenMs,draw=first?firstMs:resumedMs;
+        Log.i(TAG,scenario+" switchMs="+(sent-from)+" resumeMs="+(draw-from)+" from="+from);
+        check(from>0 && sent>from && sent-from<=(first?12000:6000) && draw>=sent,"slow or missing picture");
+        check(core.getState().attempt==attempt && java.util.Objects.equals(aid,mpv.getPropertyString("aid"))
+            && java.util.Objects.equals(sid,mpv.getPropertyString("sid")),"track or file changed");
+        close();
+    }
+
+    private void longSeek() throws Exception {
+        launch();
+        NativeCore mpv=core.subtitleCore();
+        select(media);
+        until("not moving",()->core.getTimePos()>.25 && core.getState().hwdecActive);
+        long attempt=core.getState().attempt;
+        for(double target:new double[]{24,46,11,34,22,60,35,1}){
+            runOnMainSync(()->core.seekAbsolute(target));
+            SystemClock.sleep(110);
+        }
+        until("rapid seeks",()->!mpv.getPropertyBoolean("seeking")&&Math.abs(core.getTimePos()-1)<1.5);
+        for(double target:new double[]{11,35,59,23,47}){
+            long start=SystemClock.elapsedRealtime();
+            runOnMainSync(()->core.seekAbsolute(target));
+            until("GOP seek",22000,()->!mpv.getPropertyBoolean("seeking")&&Math.abs(core.getTimePos()-target)<.8);
+            Log.i(TAG,"GOP seek "+target+" elapsed="+(SystemClock.elapsedRealtime()-start));
+            check(mpv.decoderReason()==0 && core.getState().attempt==attempt && core.getState().hwdecActive,"fallback on seek");
+        }
+        close();
+    }
+
+    private void decoderTest() throws Exception {
+        launch();
+        NativeCore mpv=core.subtitleCore();
+        select(media);
+        until("hardware not active",()->core.getState().hwdecActive && core.getTimePos()>.3);
+        long attempt=core.getState().attempt;
+        String aid=mpv.getPropertyString("aid"),sid=mpv.getPropertyString("sid");
+        double before=core.getTimePos();
+        if(scenario.equals("decoderTen")){
+            until("10-bit profile missing",()->"Main 10".equals(mpv.getPropertyString("current-tracks/video/codec-profile")));
+            SystemClock.sleep(3500);
+            check("mediacodec".equals(mpv.getPropertyString("hwdec-current")),"10-bit not direct");
+        }else{
+            int mode=scenario.equals("decoderDrops")?5:3;
+            forceDecoder(mpv,mode);
+            until("no software fallback",17000,()->"no".equals(mpv.getPropertyString("hwdec-current")));
+            forceDecoder(mpv,0);
+            until("not moving after fallback",()->core.getTimePos()>before+.5&&!core.getState().paused);
+            check(mpv.decoderReason()==mode+1,"wrong reason "+mpv.decoderReason());
+            check(java.util.Objects.equals(aid,mpv.getPropertyString("aid")) &&
+                java.util.Objects.equals(sid,mpv.getPropertyString("sid")),"tracks changed");
+        }
+        check(core.getState().attempt==attempt,"file replaced");
+        close();
+    }
+
     private void videoOnly() throws Exception {
         launch();
-        check(hwdec.equals("mediacodec") || hwdec.equals("mediacodec-copy"),"invalid hwdec");
+        check(hwdec.equals("auto") || hwdec.equals("mediacodec") || hwdec.equals("mediacodec-copy"),"invalid hwdec");
         NativeCore mpv=core.subtitleCore();
-        runOnMainSync(()->check(mpv.set("hwdec",hwdec,false),"hwdec setting"));
+        forceDecoder(mpv,hwdec.equals("mediacodec")?2:hwdec.equals("mediacodec-copy")?1:0);
         select(media);
         until("video not playing",()->core.getTimePos()>0 && !core.getState().audioOnly);
         long attempt=core.getState().attempt;
@@ -1608,6 +1710,323 @@ public class Regression extends Instrumentation {
         check(!"forged".equals(core.getState().item.folder),"private extras accepted");
     }
 
+    private void emptyLabel(LibraryActivity lib,android.view.ViewGroup holder,int label,int n){
+        until("empty message "+label,()->holder.isShown() && holder.getChildCount()>=2 &&
+            lib.getString(label,n).contentEquals(((android.widget.TextView)holder.getChildAt(1)).getText()));
+    }
+
+    private android.widget.TextView storageText(android.view.View view,String text,boolean click){
+        if((!click||view instanceof android.widget.Button) && view instanceof android.widget.TextView && text.contentEquals(((android.widget.TextView)view).getText()))
+            return (android.widget.TextView)view;
+        if(view instanceof android.view.ViewGroup){
+            android.view.ViewGroup g=(android.view.ViewGroup)view;
+            for(int i=0;i<g.getChildCount();i++){
+                android.widget.TextView v=storageText(g.getChildAt(i),text,click);
+                if(v!=null)return v;
+            }
+        }
+        return null;
+    }
+    private void storageWait(StorageActivity a,String text,boolean click){
+        until("storage "+text,45000,()->{
+            android.widget.TextView v=storageText(a.getWindow().getDecorView(),text,click);
+            if(v==null||!v.isShown())return false;
+            if(click){
+                if(!v.isEnabled())return false;
+                v.performClick();
+            }
+            return true;
+        });
+    }
+    private void verifyFixture(TrashPolicy.Row r,String suffix)throws Exception{
+        String token=fixture.getString("token","");
+        check(token.matches("[a-f0-9]{32}") && r!=null && r.volume.equals("external_primary")
+            && !r.trashed && r.name.equals("ap203trash_"+token+suffix+".mp3")
+            && r.folder.equals("Movies/allplay_test_203/") && r.size==Long.parseLong(fixture.getString("size"))
+            && r.size>0 && r.size<4000000,"unexpected test file "+suffix);
+        java.security.MessageDigest digest=java.security.MessageDigest.getInstance("SHA-256");
+        try(java.io.InputStream in=getTargetContext().getContentResolver().openInputStream(MediaFiles.uri(r))){
+            byte[] buffer=new byte[16384];
+            for(int n;(n=in.read(buffer))!=-1;)digest.update(buffer,0,n);
+        }
+        check(String.format("%064x",new java.math.BigInteger(1,digest.digest())).equals(fixture.getString("sha")),"fixture hash");
+    }
+
+    // Only on newly generated, byte-verified pairs. The operator handles each Android dialog.
+    private void trashButtons(StorageActivity ui,TrashPolicy.Row current)throws Exception{
+        java.lang.reflect.Method show=StorageActivity.class.getDeclaredMethod("trash",java.util.List.class);
+        show.setAccessible(true);
+        java.lang.reflect.Field root=field(StorageActivity.class,"root");
+        TrashPolicy.Row missing=current.uncertain();
+        for(boolean reverse:new boolean[]{false,true}){
+            java.util.List<TrashPolicy.Row> pair=reverse?java.util.Arrays.asList(missing,current):
+                    java.util.Arrays.asList(current,missing);
+            runOnMainSync(()->{
+                try{
+                    show.invoke(ui,pair);
+                    android.widget.ListView list=(android.widget.ListView)((android.view.ViewGroup)root.get(ui)).getChildAt(2);
+                    android.widget.TextView restore=null;
+                    for(int i=0;i<list.getCount();i++){
+                        android.view.View row=list.getAdapter().getView(i,null,list);
+                        android.widget.TextView action=storageText(row,ui.getString(R.string.trash_undo),true);
+                        if(action!=null){
+                            check(restore==null,"two restore buttons for one ID");
+                            restore=action;
+                        }
+                    }
+                    check(restore!=null && restore.performClick(),"no restore button");
+                }catch(Exception e){throw new AssertionError(e);}
+            });
+            TrashPolicy plan=(TrashPolicy)field(StorageActivity.class,"reviewed").get(ui);
+            check(!plan.move && plan.targets.size()==1 && plan.targets.get(0)==current,"wrong restore target");
+        }
+    }
+
+    private void trashTest()throws Exception{
+        MediaFiles files=new MediaFiles(getTargetContext(),new CancellationSignal());
+        TrashPolicy.Row a=files.resolve(Uri.parse(media)),b=files.resolve(Uri.parse(video));
+        verifyFixture(a,"a");
+        if("restore".equals(fixture.getString("phase"))){
+            // Reconstruct an interrupted request only for a generated test pair.
+            long id=android.content.ContentUris.parseId(Uri.parse(video));
+            String name=a.name.substring(0,a.name.length()-5)+"b.mp3";
+            TrashPolicy.Row old=new TrashPolicy.Row(a.volume,a.version,id,name,a.folder,a.kind,a.size,0,false,0);
+            TrashPolicy.Row trash=files.current(old);
+            check(old.matches(trash) && trash.trashed && trash.name.equals(name)
+                    && (a.folder.equals(trash.folder)||(".trash-storage/"+a.folder).equals(trash.folder)),"fixture trash");
+            if("yes".equals(fixture.getString("repair"))&&files.trash().isEmpty()){
+                TrashPolicy plan=new TrashPolicy(java.util.Collections.singletonList(
+                    new TrashPolicy.Group(a,java.util.Collections.singletonList(old))),true);
+                check(files.journal.begin(java.util.UUID.randomUUID().toString(),42,plan),"record pending move");
+            }
+            check(files.trash().size()==1 && old.matches(files.trash().get(0)),"interrupted request");
+            StorageActivity restore=(StorageActivity)startActivitySync(new android.content.Intent(getTargetContext(),
+                    StorageActivity.class).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+            try{
+                storageWait(restore,restore.getString(R.string.trash_undo),true);
+                Log.i(TAG,"203 fixture "+id+" RESTORE");
+                storageWait(restore,restore.getString(R.string.trash_undo),true);
+                storageWait(restore,restore.getString(R.string.restore_result,1,0,0),false);
+                verifyFixture(files.current(old),"b");
+                check(files.trash().isEmpty(),"pending should not show a restored row");
+            }finally{runOnMainSync(restore::finish);}
+            return;
+        }
+        verifyFixture(b,"b");
+        check(files.trash().isEmpty(),"expected isolated empty test history");
+        java.util.List<java.util.List<TrashPolicy.Row>> groups=files.compare(java.util.Arrays.asList(a,b));
+        check(groups.size()==1 && groups.get(0).size()==2 && a.same(groups.get(0).get(0)),"duplicate pair");
+        StorageActivity ui=(StorageActivity)startActivitySync(new android.content.Intent(getTargetContext(),
+                StorageActivity.class).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+        try{
+            storageWait(ui,ui.getString(R.string.trash_empty),false);
+            java.lang.reflect.Method show=StorageActivity.class.getDeclaredMethod("copies",java.util.List.class);
+            show.setAccessible(true);
+            int keep=android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON;
+            check((ui.getWindow().getAttributes().flags&keep)==0,"screen kept after scan");
+            String phase=fixture.getString("phase","");
+            boolean recreate="recreate".equals(phase);
+            if(recreate){
+                create();
+                loadedAt(-1,()->core.play(media));
+            }
+            StorageActivity receipt=ui;
+            for(boolean cancel:new boolean[]{true,false}){
+                runOnMainSync(()->{
+                    try{show.invoke(ui,groups);}catch(Exception e){throw new AssertionError(e);}
+                });
+                storageWait(ui,ui.getString(R.string.dupes_keep),true);
+                storageWait(ui,ui.getString(R.string.trash_move),true);
+                if(cancel){
+                    storageWait(ui,ui.getString(R.string.action_cancel),true);
+                    storageWait(ui,ui.getString(R.string.trash_move),true);
+                    for(boolean back:new boolean[]{true,false}){
+                        runOnMainSync(()->{
+                            android.view.View root=ui.getWindow().getDecorView();
+                            storageText(root,ui.getString(R.string.trash_move),true).performClick();
+                            if(back)ui.onBackPressed();
+                            else storageText(root,ui.getString(R.string.cd_close),true).performClick();
+                            check(!ui.isFinishing() && (ui.getWindow().getAttributes().flags&keep)==0,"lost selection during check");
+                        });
+                        storageWait(ui,ui.getString(R.string.dupes_keep),false);
+                        storageWait(ui,ui.getString(R.string.trash_move),true);
+                    }
+                }
+                TrashPolicy plan=(TrashPolicy)field(StorageActivity.class,"reviewed").get(ui);
+                check(plan!=null && plan.targets.size()==1 && b.same(plan.targets.get(0)) && a.same(plan.groups.get(0).keep),"wrong selection");
+                verifyFixture(files.current(a),"a");
+                verifyFixture(files.current(b),"b");
+                Log.i(TAG,"203 fixture "+b.id+(cancel?" CANCEL":" MOVE"));
+                runOnMainSync(()->{
+                    storageText(ui.getWindow().getDecorView(),ui.getString(R.string.trash_move),true).performClick();
+                    check((ui.getWindow().getAttributes().flags&keep)!=0,"screen not kept during verification");
+                });
+                if(cancel){
+                    java.lang.reflect.Field waiting=field(StorageActivity.class,"waiting");
+                    until("waiting for consent",()->{
+                        try{return waiting.getBoolean(ui);}catch(Exception e){return false;}
+                    });
+                    runOnMainSync(ui::onBackPressed);
+                    check(!ui.isFinishing(),"lost consent receiver");
+                    storageWait(ui,ui.getString(R.string.dupes_keep),false);
+                    check((ui.getWindow().getAttributes().flags&keep)==0,"screen kept after cancel");
+                    check(files.unchanged(b)&&files.trash().isEmpty(),"cancel changed file");
+                }else if(recreate || "orphan".equals(phase)){
+                    java.lang.reflect.Field waiting=field(StorageActivity.class,"waiting");
+                    until("no system request",()->{
+                        try{return waiting.getBoolean(ui);}catch(Exception e){return false;}
+                    });
+                    if(!recreate){
+                        // Instrumentation ends normally before the operator answers the dialog.
+                        return;
+                    }
+                    loadedAt(-1,()->core.play(video));
+                    check(!core.getState().idle && video.equals(core.getState().source.uri.toString()),"track switch");
+                    ActivityMonitor monitor=addMonitor(StorageActivity.class.getName(),null,false);
+                    runOnMainSync(ui::recreate);
+                    receipt=(StorageActivity)waitForMonitorWithTimeout(monitor,20000);
+                    removeMonitor(monitor);
+                    check(receipt!=null && receipt!=ui,"not recreated");
+                }
+            }
+            storageWait(receipt,receipt.getString(R.string.trash_result,1,0,0),false);
+            if(recreate)until("moved track still playing",()->core.getState().idle);
+            java.util.List<TrashPolicy.Row> history=files.trash();
+            check(history.size()==1&&b.identity(history.get(0))&&files.unchanged(a)&&files.inTrash(Uri.parse(video)),"trash state");
+            trashButtons(receipt,history.get(0));
+            Log.i(TAG,"203 fixture "+b.id+" RESTORE");
+            storageWait(receipt,receipt.getString(R.string.trash_undo),true);
+            storageWait(receipt,receipt.getString(R.string.restore_result,1,0,0),false);
+            check(files.trash().isEmpty() && files.unchanged(a),"restore state");
+            if(recreate)runOnMainSync(receipt::finish);
+            // The same journal reopened after an interrupted dialog must block both roles.
+            TrashPolicy first=new TrashPolicy(java.util.Collections.singletonList(
+                new TrashPolicy.Group(a,java.util.Collections.singletonList(b))),true);
+            String nonce=java.util.UUID.randomUUID().toString();
+            check(files.journal.begin(nonce,51,first),"orphan move");
+            TrashPolicy reverse=new TrashPolicy(java.util.Collections.singletonList(
+                new TrashPolicy.Group(b,java.util.Collections.singletonList(a))),true);
+            MediaFiles reopened=new MediaFiles(getTargetContext(),new CancellationSignal());
+            reopened.journal.list(reopened,true);
+            check(reopened.trash().isEmpty() && !reopened.journal.begin("reverse",52,reverse)
+                && reopened.journal.answer(nonce,52,false)==null
+                && !reopened.journal.begin("again",53,first),"orphan request lost");
+            check(reopened.journal.answer(nonce,51,false)!=null,"orphan code");
+            verifyFixture(files.current(b),"b");
+        }finally{runOnMainSync(ui::finish);if(core!=null)close();}
+    }
+
+    // Run immediately after resumeWrite, without clearing test data.
+    private long resumeTime()throws Exception{
+        LibraryActivity lib=(LibraryActivity)startActivitySync(new android.content.Intent(getTargetContext(),
+                LibraryActivity.class).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+        try{
+            android.widget.Button[] tabs=(android.widget.Button[])field(LibraryActivity.class,"buttons").get(lib);
+            MediaRows rows=(MediaRows)field(LibraryActivity.class,"adapter").get(lib);
+            android.view.View list=(android.view.View)field(LibraryActivity.class,"list").get(lib);
+            until("initial resume",()->tabs[0].isSelected() && rows.getCount()==1 && list.isShown());
+            runOnMainSync(tabs[1]::performClick);
+            until("video list",()->tabs[1].isSelected() && rows.getCount()>0 && list.isShown());
+            CountDownLatch frame=new CountDownLatch(1);
+            long[] times=new long[2];
+            runOnMainSync(()->{
+                list.getViewTreeObserver().addOnDrawListener(()->{
+                    if(frame.getCount()>0 && tabs[0].isSelected() && list.isShown() && rows.getCount()==1
+                        && media.equals(rows.getItem(0).url) && rows.getItem(0).position>0){
+                        times[1]=SystemClock.elapsedRealtimeNanos();
+                        frame.countDown();
+                    }
+                });
+                times[0]=SystemClock.elapsedRealtimeNanos();
+                tabs[0].performClick();
+            });
+            check(frame.await(5,TimeUnit.SECONDS),"resume row did not draw");
+            return (times[1]-times[0])/1000;
+        }finally{runOnMainSync(lib::finish);}
+    }
+    private void musicOnly() throws Exception {
+        LibraryActivity lib=(LibraryActivity)startActivitySync(new android.content.Intent(getTargetContext(),
+                LibraryActivity.class).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+        android.widget.CheckBox box=(android.widget.CheckBox)field(LibraryActivity.class,"music").get(lib);
+        android.widget.Button[] tabs=(android.widget.Button[])field(LibraryActivity.class,"buttons").get(lib);
+        android.widget.EditText query=(android.widget.EditText)field(LibraryActivity.class,"input").get(lib);
+        MediaRows rows=(MediaRows)field(LibraryActivity.class,"adapter").get(lib);
+        boolean original=box.isChecked();
+        try{
+            runOnMainSync(()->{
+                if(box.isChecked())box.performClick();
+                tabs[1].performClick();
+                query.setText("ap203song");
+                box.performClick();
+            });
+            until("filter or tab",()->tabs[1].getVisibility()==android.view.View.GONE && tabs[2].isSelected()
+                    && rows.getCount()==1 && rows.getItem(0).kind==LibraryRules.AUDIO
+                    && "ap203song".contentEquals(query.getText()));
+            check(lib.getSharedPreferences(Prefs.FILE,0).getBoolean("musicOnly",false)
+                && lib.getSharedPreferences(Prefs.FILE,0).getBoolean("backToVideo",false),"not saved");
+            java.lang.reflect.Method select=LibraryActivity.class.getDeclaredMethod("toggleSelection",MediaItem.class);
+            select.setAccessible(true);
+            java.lang.reflect.Field selected=field(LibraryActivity.class,"selected");
+            MediaItem fixtureSong=rows.getItem(0);
+            check("Movies/allplay_test_203/".equals(fixtureSong.folder)&&"ap203song.mp3".equals(fixtureSong.name)
+                && fixtureSong.size==2881035,"wrong music sample");
+            runOnMainSync(()->{
+                try{select.invoke(lib,fixtureSong);}catch(Exception e){throw new AssertionError(e);}
+                check(!box.isEnabled(),"selection not guarded while reading");
+                lib.onBackPressed();
+            });
+            SystemClock.sleep(300);
+            check(box.isEnabled() && ((java.util.Map<?,?>)selected.get(lib)).isEmpty(),"late selection");
+            runOnMainSync(()->{box.performClick();query.setText("ap203a.");});
+            until("video tab not restored",()->tabs[1].isSelected()&&rows.getCount()==1
+                    &&rows.getItem(0).kind==LibraryRules.MOVIE);
+            runOnMainSync(()->{box.performClick();tabs[0].performClick();});
+            until("empty resume",()->tabs[0].isSelected() && rows.getCount()==0 && box.isShown());
+            android.view.ViewGroup holder=(android.view.ViewGroup)field(LibraryActivity.class,"placeholder").get(lib);
+            emptyLabel(lib,holder,R.string.music_resume,0);
+            runOnMainSync(tabs[2]::performClick);
+            until("music tab",()->rows.getCount()>0&&tabs[2].isSelected());
+            java.lang.reflect.Field all=field(LibraryActivity.class,"all");
+            all.set(lib,java.util.Collections.emptyList());
+            runOnMainSync(()->query.setText(""));
+            emptyLabel(lib,holder,R.string.empty_audio,0);
+            check(holder.getChildCount()==4,"missing show all or add folder");
+            runOnMainSync(()->query.setText("ap203a."));
+            emptyLabel(lib,holder,R.string.search_none,0);
+            all.set(lib,java.util.Collections.singletonList(new MediaItem("content://media/external/video/media/1",
+                "ap203a.mp4","video/mp4","",LibraryRules.MOVIE,1,0,0)));
+            runOnMainSync(()->query.setText(""));
+            emptyLabel(lib,holder,R.string.music_hidden,1);
+            runOnMainSync(()->query.setText("ap203a."));
+            emptyLabel(lib,holder,R.string.music_none,1);
+            runOnMainSync(()->holder.getChildAt(2).performClick());
+            until("show all lost query",()->tabs[1].isSelected()&&!box.isChecked()&&"ap203a.".contentEquals(query.getText())
+                && rows.getCount()==1 && rows.getItem(0).kind==LibraryRules.MOVIE);
+        }finally{
+            runOnMainSync(()->{if(box.isChecked()!=original)box.performClick();lib.finish();});
+        }
+    }
+
+    private void backgroundMusic() throws Exception {
+        launch();
+        select(media);
+        NativeCore mpv=core.subtitleCore();
+        long[] status=new long[7];
+        until("no scene",()->{mpv.sceneStatus(status);return status[1]>2;});
+        runOnMainSync(()->activity.moveTaskToBack(true));
+        SystemClock.sleep(1800);
+        mpv.sceneStatus(status);
+        long frames=status[1];
+        double pos=core.getTimePos();
+        SystemClock.sleep(31000);
+        mpv.sceneStatus(status);
+        Log.i(TAG,"backgroundMusic frames="+frames+"->"+status[1]+" pos="+pos+"->"+core.getTimePos()
+            +" vid="+mpv.getPropertyString("vid")+" vo="+mpv.getPropertyString("current-vo"));
+        check(status[1]==frames&&core.getTimePos()>pos+28,"activity still rendering or audio stalled");
+        check(!field(MpvController.class,"extracting").getBoolean(core) &&
+            "no".equals(mpv.getPropertyString("vid")),"hidden decoder or extraction");
+        close();
+    }
     private void libraryTest() throws Exception {
         LibraryActivity lib=(LibraryActivity)startActivitySync(new android.content.Intent(getTargetContext(),
                 LibraryActivity.class).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -1669,6 +2088,10 @@ public class Regression extends Instrumentation {
         select(media);
         if(scenario.equals("resumeCheck")){
             until("resume after process death",()->Math.abs(core.getState().timePos-18)<3);
+            if(core.getState().hwdecActive){
+                until("resume moving",()->core.getTimePos()>20);
+                check(core.getState().hwdecActive && core.subtitleCore().decoderReason()==0,"fallback on resume");
+            }
             return;
         }
         until("video",()->!core.getState().audioOnly && core.getState().duration>30 && core.getState().timePos>1);
@@ -1707,6 +2130,9 @@ public class Regression extends Instrumentation {
     @Override public void onStart() {
         Bundle result = new Bundle();
         try {
+            if(scenario.equals("trash")){trashTest();result.putString("result","PASS");return;}
+            if(scenario.equals("resumeTime")){result.putLong("resumeUs",resumeTime());result.putString("result","PASS");return;}
+            if(scenario.equals("musicOnly")){musicOnly();result.putString("result","PASS");return;}
             if (scenario.equals("libraryDenied")||scenario.equals("libraryPartial")){
                 libraryTest();
                 result.putString("result","PASS");
@@ -1742,6 +2168,10 @@ public class Regression extends Instrumentation {
             else if (scenario.equals("boundaries")) boundaries();
             else if (scenario.equals("visualizer")) visualizer();
             else if (scenario.equals("videoOnly")) videoOnly();
+            else if (scenario.equals("backgroundMusic"))backgroundMusic();
+            else if (scenario.equals("decoderFirst")||scenario.equals("decoderStall")) pictureTest();
+            else if (scenario.equals("decoderSeek"))longSeek();
+            else if (scenario.startsWith("decoder")) decoderTest();
             else if (scenario.equals("extractOnly")) extractOnly();
             else if (scenario.equals("pipWindows")) pipWindows();
             else if (scenario.equals("rotation") || scenario.equals("surfaceSize") || scenario.equals("splitFocus")) windows();

@@ -56,7 +56,6 @@ public class MainActivity extends Activity {
     private ImageButton btnLock;
     private ImageButton btnUnlock;
     private ImageButton btnPlayPause;
-    private ImageButton btnHwdec;
     private View btnAspect;
     private View btnSubtitle;
     private SeekBar seekBar;
@@ -103,9 +102,6 @@ public class MainActivity extends Activity {
     private boolean overlayVisible = true;
     private boolean paused;
     private boolean eofReached;   // 완주(EOF) 상태 — autoHide 게이트(관찰3): EOF엔 컨트롤을 유지
-    // hwdec 상태(D1): 실값 변화 감지용 이전 값 + 버튼 클릭 시 OSD 발행 대기 플래그.
-    private String lastHwdecCurrent;
-    private boolean hwdecOsdPending;
     // 시크 제스처 중 재생/일시정지 아이콘 깜빡임 억제(I2) — 제스처가 내부 pause/복원 중엔 아이콘 홀드.
     private boolean seekGestureActive;
     private boolean subtitleAdjustMode;   // 자막 조정 모드 (U4)
@@ -179,7 +175,6 @@ public class MainActivity extends Activity {
         btnLock = findViewById(R.id.btn_lock);
         btnUnlock = findViewById(R.id.btn_unlock);
         btnPlayPause = findViewById(R.id.btn_play_pause);
-        btnHwdec = findViewById(R.id.btn_hwdec);
         btnAspect = findViewById(R.id.btn_aspect);
         btnSubtitle = findViewById(R.id.btn_subtitle);
         btnPlaymode = findViewById(R.id.btn_playmode);
@@ -541,17 +536,6 @@ public class MainActivity extends Activity {
         findViewById(R.id.btn_sound).setOnClickListener(v->playerSheet(true));
         findViewById(R.id.btn_playlist).setOnClickListener(v->showPlaylist());
         findViewById(R.id.btn_library).setOnClickListener(v->{startActivity(new Intent(this,LibraryActivity.class));finish();});
-        btnHwdec.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                if (lockGate()) return;
-                touchReset();
-                if (mediaGate()) return;   // idle 가짜 피드백 방지(I5)
-                controller.cycleHwdec();
-                // OSD는 hwdec-current 실값 변화가 도착했을 때 발행(D1) — 즉시 표기는 옛값 위험.
-                hwdecOsdPending = true;
-            }
-        });
-
         findViewById(R.id.btn_exit).setOnClickListener(v->onBackPressed());
 
         // 재생 모드 4단 순환: 다음없음 → 현재반복 → 순차 → 랜덤 (탭마다 다음, OSD로 현재 모드 표시).
@@ -593,8 +577,7 @@ public class MainActivity extends Activity {
             }
             if(ownsPlayer() && !empty){
                 selectionLabels();
-                options.add(getString(R.string.ui_speed)+" "+currentSpeed+"×"+(audioOnly?"":" · "+btnHwdec.getContentDescription()
-                        +" · "+btnSubtitle.getContentDescription())).setEnabled(false);
+                options.add(getString(R.string.ui_speed)+" "+currentSpeed+"×"+(audioOnly?"":" · "+btnSubtitle.getContentDescription())).setEnabled(false);
                 option(options,manualSplit?R.string.ui_unsplit:R.string.ui_split,target,()->{
                     if(!manualSplit && !splitFits()){
                         showOsd(getString(R.string.split_small),2000);return;
@@ -666,7 +649,7 @@ public class MainActivity extends Activity {
 
         // 프레스 피드백 (클릭 비방해)
         for (int id : new int[]{R.id.btn_open, R.id.btn_seek_back, R.id.btn_play_pause,
-                R.id.btn_seek_fwd, R.id.btn_speed, R.id.btn_hwdec, R.id.btn_subtitle,
+                R.id.btn_seek_fwd, R.id.btn_speed, R.id.btn_subtitle,
                 R.id.btn_aspect, R.id.btn_settings, R.id.btn_playmode,
                 R.id.btn_exit, R.id.btn_lock, R.id.btn_unlock}) {
             Anim.pressFeedback(findViewById(id));
@@ -749,19 +732,6 @@ public class MainActivity extends Activity {
             btnPlayPause.setImageResource(s.paused || s.eofReached ? R.drawable.ic_play : R.drawable.ic_pause);
         }
 
-        // hwdec 실값 변화 반영(D1): 아이콘은 항상 실제 상태로, OSD는 사용자 클릭 대기분만 발행.
-        if (!java.util.Objects.equals(s.hwdecCurrent, lastHwdecCurrent)) {
-            lastHwdecCurrent = s.hwdecCurrent;
-            btnHwdec.setImageResource(
-                    s.hwdecActive ? R.drawable.ic_hwdec_hw : R.drawable.ic_hwdec_sw);
-            if (hwdecOsdPending) {
-                hwdecOsdPending = false;
-                showOsd(s.hwdecActive
-                        ? getString(R.string.osd_decoder_hw, s.hwdecCurrent)
-                        : getString(R.string.osd_decoder_sw), 900);
-            }
-        }
-
         // 배속 미니 배지(I4): 배속≠1.0일 때만 우측 상단에 소형 표시.
         if(s.fileLoaded || s.event==25 || s.restoredLoad)selectionLabels();
         findViewById(R.id.btn_speed).setContentDescription(getString(R.string.speed_description,s.speed));
@@ -829,7 +799,7 @@ public class MainActivity extends Activity {
 
     /**
      * 오디오 모드 전환/유지. 메타 패널은 상단 조작부와 함께 표시하고
-     * PlaybackService 최초 1회 시작. 비디오 전용 크롬(HW/자막/화면비)은 오디오에서 GONE.
+     * PlaybackService 최초 1회 시작. 비디오 전용 크롬(자막/화면비)은 오디오에서 GONE.
      */
     private void applyAudioMode(PlayerState s, String title) {
         boolean wasAudioOnly = audioOnly;
@@ -943,8 +913,6 @@ public class MainActivity extends Activity {
     }
     private void selectionLabels(){
         if(!ownsPlayer())return;
-        String decoder=controller.getState().hwdecActive?getString(R.string.decoder_hw):getString(R.string.decoder_sw);
-        btnHwdec.setContentDescription(getString(R.string.decoder_description,decoder));
         String sub=getString(R.string.subtitle_description,controller.getSubVisible()?controller.getSubLabel():getString(R.string.subtitle_hidden));
         btnSubtitle.setContentDescription(sub);
         findViewById(R.id.quick_sub).setContentDescription(sub);
@@ -1082,7 +1050,6 @@ public class MainActivity extends Activity {
         for(int id:new int[]{R.id.btn_seek_back,R.id.btn_seek_fwd})findViewById(id).setVisibility(audioOnly?View.GONE:View.VISIBLE);
         btnPlaymode.setVisibility(audioOnly?View.VISIBLE:View.GONE);
         findViewById(R.id.btn_queue).setVisibility(audioOnly?View.VISIBLE:View.GONE);
-        btnHwdec.setVisibility(audioOnly?View.GONE:View.VISIBLE);
         findViewById(R.id.btn_scenes).setVisibility(audioOnly?View.VISIBLE:View.GONE);
     }
 

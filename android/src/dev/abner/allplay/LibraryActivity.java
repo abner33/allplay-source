@@ -19,8 +19,19 @@ public final class LibraryActivity extends Activity implements MpvController.Sta
     private final Button[] buttons=new Button[4];
     private final Deque<String> stack=new ArrayDeque<>();
     private LinearLayout header,search,mini,body,placeholder,permissions;
-    private Button now,toggle;
+    private Button now,toggle,move;
+    private LinearLayout selection;
+    private TextView selectedCount;
+    private final Map<String,TrashPolicy.Row> selected=new LinkedHashMap<>();
     private EditText input;
+    private CheckBox music;
+    private boolean backToVideo,loadedRows,capturing;
+    private volatile int captureId;
+    private void returnVideo(boolean enabled){
+        backToVideo=enabled;
+        Prefs.apply(this,"backToVideo",enabled);
+    }
+    private static final String MUSIC_ONLY="musicOnly";
     private GridView list;
     private LinearLayout nav,panes;
     private HorizontalScrollView strip;
@@ -73,6 +84,14 @@ public final class LibraryActivity extends Activity implements MpvController.Sta
         heading=scroll(this,header);
         heading.setFillViewport(true);
         root.addView(heading,-1,-2);
+        selection=row(this);
+        selection.addView(button(this,R.string.cd_close,this::cancelSelection));
+        selectedCount=text(this,16,ACCENT);
+        selectedCount.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        flex(selection,selectedCount);
+        selection.addView(button(this,R.string.trash_all,this::selectAll));
+        selection.setVisibility(View.GONE);
+        root.addView(selection,-1,-2);
         search=row(this);
         input=new EditText(this);
         input.setSingleLine();
@@ -96,6 +115,7 @@ public final class LibraryActivity extends Activity implements MpvController.Sta
             int index=i;
             buttons[i]=button(this,tabs[i],()->{
                 stack.clear();
+                returnVideo(false);
                 tab=index;
                 input.setText("");
                 refresh();
@@ -107,7 +127,40 @@ public final class LibraryActivity extends Activity implements MpvController.Sta
         rail.setVisibility(View.GONE);
         LinearLayout column=column(this);
         panes.addView(column,new LinearLayout.LayoutParams(0,-1,1));
-        column.addView(strip,-1,-2);
+        music=new CheckBox(this);
+        music.setText(R.string.music_only);
+        music.setMinHeight(dp(this,48));
+        music.setMinimumHeight(dp(this,48));
+        music.setPaddingRelative(0,0,dp(this,10),0);
+        music.setTextSize(14);
+        music.setOnClickListener(v->{
+            Prefs.apply(this,MUSIC_ONLY,music.isChecked());
+            if(music.isChecked())returnVideo(tab==MOVIE);
+            else {tab=showAllTab(tab,backToVideo,loadedRows&&all.isEmpty(),false);returnVideo(false);}
+            syncMusic();
+            refresh();
+        });
+        LinearLayout bar=new LinearLayout(this){
+            @Override protected void onMeasure(int w,int h){
+                int required=0;
+                for(Button b:buttons){
+                    b.measure(0,0);
+                    required+=b.getMeasuredWidth();
+                }
+                music.measure(0,0);
+                boolean below=strip.getVisibility()==VISIBLE&&required+music.getMeasuredWidth()>MeasureSpec.getSize(w);
+                int direction=below?VERTICAL:HORIZONTAL;
+                if(getOrientation()!=direction || strip.getLayoutParams().width==-2){
+                    setOrientation(direction);
+                    strip.setLayoutParams(new LayoutParams(below?-1:0,-2,below?0:1));
+                }
+                super.onMeasure(w,h);
+            }
+        };
+        bar.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
+        bar.addView(strip,-2,-2);
+        bar.addView(music,-2,-2);
+        column.addView(bar,-1,-2);
         permissions=column(this);
         permissions.setBackgroundColor(PANEL);
         column.addView(permissions);
@@ -119,7 +172,11 @@ public final class LibraryActivity extends Activity implements MpvController.Sta
         list.setClipToPadding(false);
         adapter=new MediaRows(list,this::menu);
         list.setAdapter(adapter);
-        list.setOnItemClickListener((p,v,i,id)->open(adapter.getItem(i),false));
+        list.setOnItemClickListener((p,v,i,id)->{
+            MediaItem item=adapter.getItem(i);
+            if(capturing)return;
+            if(!selected.isEmpty())toggleSelection(item);else open(item,false);
+        });
         list.setOnItemLongClickListener((p,v,i,id)->{menu(adapter.getItem(i));return true;});
         flex(body,list);
         placeholder=column(this);
@@ -139,6 +196,9 @@ public final class LibraryActivity extends Activity implements MpvController.Sta
         footer.setMinimumHeight(dp(this,56));
         footer.getChildAt(0).setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
         root.addView(footer,-1,-2);
+        move=button(this,R.string.trash_move,()->StorageActivity.move(this,selected.values()));
+        move.setVisibility(View.GONE);
+        root.addView(move,-1,-2);
         if(saved==null) route(getIntent());
     }
 
@@ -155,7 +215,7 @@ public final class LibraryActivity extends Activity implements MpvController.Sta
         LinearLayout.LayoutParams leftPane=new LinearLayout.LayoutParams(left,-1);
         leftPane.rightMargin=Math.max(0,right-left);
         rail.setLayoutParams(leftPane);
-        for(View bar:new View[]{heading,search,footer}){
+        for(View bar:new View[]{heading,search,footer,selection,move}){
             LinearLayout.LayoutParams p=(LinearLayout.LayoutParams)bar.getLayoutParams();
             p.leftMargin=right;
             p.topMargin=0;
@@ -187,8 +247,17 @@ public final class LibraryActivity extends Activity implements MpvController.Sta
         if((getPackageName()+PLAYER).equals(intent.getAction()) && MpvController.peek()!=null) returnToPlayer();
     }
     private void returnToPlayer() { startActivity(new Intent(this,MainActivity.class)); }
+    private void syncMusic(){
+        boolean only=getSharedPreferences(Prefs.FILE,0).getBoolean(MUSIC_ONLY,false);
+        backToVideo=only&&getSharedPreferences(Prefs.FILE,0).getBoolean("backToVideo",false);
+        music.setChecked(only);
+        music.setTextColor(only?ACCENT:MUTED);
+        buttons[MOVIE].setVisibility(only?View.GONE:View.VISIBLE);
+        if(only&&tab==MOVIE)tab=AUDIO;
+    }
     @Override protected void onStart(){
         super.onStart();
+        if(Build.VERSION.SDK_INT>=30)StorageActivity.reconcile(getApplicationContext());
         folds.start(this,()->{
             layout=null;
             closeDialogs();
@@ -197,6 +266,7 @@ public final class LibraryActivity extends Activity implements MpvController.Sta
         layout=null;
         arrangeLibrary(root);
         visible=true;
+        syncMusic();
         adapter.active(true);
         player=MpvController.peek();
         mini.setVisibility(View.GONE);
@@ -206,6 +276,8 @@ public final class LibraryActivity extends Activity implements MpvController.Sta
     @Override protected void onStop(){
         folds.stop();
         visible=false;filterId++;
+        captureId++;
+        if(capturing){capturing=false;selectionChanged();}
         NativeCore.cancel(signal);
         adapter.active(false);
         if(player!=null) player.removeStateListener(this);
@@ -237,7 +309,8 @@ public final class LibraryActivity extends Activity implements MpvController.Sta
         }
     }
     @Override public void onBackPressed() {
-        if(search.isShown()) searching(false);
+        if(capturing||!selected.isEmpty())cancelSelection();
+        else if(search.isShown()) searching(false);
         else if(!stack.isEmpty()){stack.pop();refresh();}
         else finish();
     }
@@ -296,34 +369,68 @@ public final class LibraryActivity extends Activity implements MpvController.Sta
         String needle=input.getText().toString().toLowerCase(Locale.ROOT);
         List<MediaItem> source=all;
         int by=sort;
-        boolean reverse=descending;
+        boolean reverse=descending,only=music.isChecked();
         MediaCatalog.FILTER.execute(()->{
             if(ticket!=filterId)return;
             ArrayList<MediaItem> matches=new ArrayList<>();
-            for(MediaItem item:source) if(item.name.toLowerCase(Locale.ROOT).contains(needle)) matches.add(item);
+            int hidden=0;
+            for(MediaItem item:source) if(item.name.toLowerCase(Locale.ROOT).contains(needle)){
+                if(visibleKind(item.kind,only))matches.add(item);
+                else if(visibleKind(item.kind,false))hidden++;
+            }
+            int count=hidden;
             if(ticket!=filterId)return;
             List<MediaItem> ordered=MediaCatalog.sort(matches,by,reverse);
             runOnUiThread(()->{
                 if(!visible || ticket!=filterId || tab<0)return;
-                adapter.set(ordered);
-                if(ordered.isEmpty()) message(empty[tab],false);
+                if(!selected.isEmpty()){
+                    Set<String> visibleItems=new HashSet<>();
+                    for(MediaItem item:ordered){
+                        TrashPolicy.Row before=selected.get(item.url);
+                        if(before!=null && before.name.equals(item.name)&&before.kind==item.kind&&before.size==item.size
+                            && (item.generation<0 || (before.generation==item.generation && before.version.equals(item.volumeVersion))))
+                            visibleItems.add(item.url);
+                    }
+                    selected.keySet().retainAll(visibleItems);
+                    selectionChanged();
+                }
+                adapter.set(ordered,only);
+                if(ordered.isEmpty()){
+                    switch(emptyState(!needle.isEmpty(),count>0,only&&tab==0)){
+                        case NO_MUSIC_MATCH:message(R.string.music_none,false,count);break;
+                        case NO_MATCH:message(R.string.search_none,false);break;
+                        case SHORT_MUSIC:message(R.string.music_resume,false,count);break;
+                        case HIDDEN:message(R.string.music_hidden,false,count);break;
+                        default:message(empty[tab],false);
+                    }
+                }
                 else {placeholder.setVisibility(View.GONE);list.setVisibility(View.VISIBLE);}
             });
         });
     }
 
-    private void message(int label,boolean retry){
+    private void message(int label,boolean retry){message(label,retry,0);}
+    private void message(int label,boolean retry,int hidden){
         list.setVisibility(View.GONE);
         placeholder.setVisibility(View.VISIBLE);
         placeholder.removeAllViews();
         ImageView icon=new ImageView(this);
         icon.setImageResource(tab==3?R.drawable.ic_folder:android.R.drawable.ic_menu_slideshow);
         placeholder.addView(icon,dp(this,52),dp(this,52));
-        TextView t=text(this,16,MUTED);t.setText(label);t.setGravity(Gravity.CENTER);
+        TextView t=text(this,16,MUTED);t.setText(getString(label,hidden));t.setGravity(Gravity.CENTER);
         t.setMinimumHeight(dp(this,56));
         placeholder.addView(t,-1,-2);
         if(retry) placeholder.addView(button(this,R.string.action_retry,this::refresh));
-        else if(label!=R.string.lib_loading && permissions.getChildCount()==0) placeholder.addView(button(this,R.string.action_add_folder,()->addFolder(null)));
+        else {
+            boolean showAll=hidden>0 || label==R.string.music_resume || label==R.string.empty_audio&&music.isChecked();
+            if(showAll)placeholder.addView(button(this,R.string.show_all,()->{
+                tab=showAllTab(tab,false,false,true);
+                music.performClick();
+            }));
+            if((!showAll || label==R.string.empty_audio) && label!=R.string.search_none
+                    && label!=R.string.lib_loading && permissions.getChildCount()==0)
+                placeholder.addView(button(this,R.string.action_add_folder,()->addFolder(null)));
+        }
     }
 
     private boolean granted(String p) {return checkSelfPermission(p)==PackageManager.PERMISSION_GRANTED;}
@@ -359,21 +466,40 @@ public final class LibraryActivity extends Activity implements MpvController.Sta
         return partial;
     }
 
+    private void resumeRows(CancellationSignal request,List<MediaItem> items){
+        if(Build.VERSION.SDK_INT<30 || items==null || items.isEmpty()){
+            showRows(items);
+            return;
+        }
+        MediaCatalog.IO.execute(()->{
+            try{
+                MediaFiles f=new MediaFiles(getApplicationContext(),request);
+                items.removeIf(item->f.inTrash(Uri.parse(item.url)));
+            }catch(android.os.OperationCanceledException ignored){return;}
+            runOnUiThread(()->{if(visible&&request==signal)showRows(items);});
+        });
+    }
     private void refresh() {
+        if(capturing){captureId++;capturing=false;selectionChanged();}
         NativeCore.cancel(signal);
         CancellationSignal request=new CancellationSignal();
         signal=request;
+        loadedRows=false;
         all=Collections.emptyList();
         filterId++;
+        move.setEnabled(false);
         message(R.string.lib_loading,false);
         if (tab<=0) {
             ResumeStore.list(getApplicationContext(),rows->runOnUiThread(()->{
                 if (!visible || request!=signal) return;
-                if (tab<0) tab=rows!=null && rows.isEmpty()?MOVIE:0;
-                if (tab==MOVIE){refresh();return;}
+                if(tab<0){
+                    boolean only=music.isChecked();
+                    tab=rows==null?0:initialTab(only,rows.stream().anyMatch(item->visibleKind(item.kind,only)));
+                    if(tab!=0){refresh();return;}
+                }
                 markTab();
                 banner();
-                showRows(rows);
+                resumeRows(request,rows);
             }));
             return;
         }
@@ -402,6 +528,7 @@ public final class LibraryActivity extends Activity implements MpvController.Sta
     }
     private void showRows(List<MediaItem> rows) {
         if(rows==null){message(R.string.library_load_failed,true);return;}
+        loadedRows=true;
         all=rows;
         filter();
     }
@@ -417,7 +544,92 @@ public final class LibraryActivity extends Activity implements MpvController.Sta
         }
     }
 
+    private void cancelSelection(){captureId++;capturing=false;selected.clear();selectionChanged();}
+    private static boolean selectable(MediaItem item){
+        return Build.VERSION.SDK_INT>=30 && (item.kind==MOVIE || item.kind==AUDIO)
+            && item.url.startsWith("content:");
+    }
+    private void toggleSelection(MediaItem item){
+        if(!selectable(item)){
+            Toast.makeText(this,item.kind==DIRECTORY?R.string.trash_folder:R.string.trash_no,Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if(selected.remove(item.url)==null){
+            if(selected.size()>=TrashPolicy.LIMIT){
+                Toast.makeText(this,R.string.trash_limit,Toast.LENGTH_SHORT).show();
+                return;
+            }
+            capture(Collections.singletonList(item),false);
+            return;
+        }
+        selectionChanged();
+    }
+    private void selectAll(){
+        if(!list.isShown())return;
+        Map<String,MediaItem> visibleRows=new LinkedHashMap<>();
+        for(int i=0;i<adapter.getCount();i++){
+            MediaItem item=adapter.getItem(i);
+            if(selectable(item))visibleRows.put(item.url,item);
+        }
+        if(visibleRows.size()>TrashPolicy.LIMIT){
+            Toast.makeText(this,R.string.trash_limit,Toast.LENGTH_SHORT).show();
+            return;
+        }
+        capture(new ArrayList<>(visibleRows.values()),false);
+    }
+    private void capture(List<MediaItem> items,boolean single){
+        if(capturing)return;
+        int id=++captureId;
+        capturing=true;
+        selectionChanged();
+        CancellationSignal request=signal;
+        boolean fromMedia=tab==AUDIO || tab==MOVIE;
+        MediaCatalog.IO.execute(()->{
+            if(request.isCanceled()||captureId!=id)return;
+            MediaFiles f=new MediaFiles(getApplicationContext(),request);
+            Map<String,TrashPolicy.Row> accepted=new LinkedHashMap<>();
+            try{
+                for(MediaItem item:items){
+                    if(captureId!=id)return;
+                    TrashPolicy.Row r=f.capture(item,fromMedia);
+                    if(r!=null)accepted.put(item.url,r);
+                }
+            }catch(android.os.OperationCanceledException e){return;}
+            runOnUiThread(()->{
+                if(!visible || request!=signal || request.isCanceled() || captureId!=id)return;
+                capturing=false;
+                if(accepted.size()!=items.size())Toast.makeText(this,R.string.trash_no,Toast.LENGTH_SHORT).show();
+                if(single){selectionChanged();StorageActivity.move(this,accepted.values());return;}
+                for(Map.Entry<String,TrashPolicy.Row> e:accepted.entrySet()){
+                    if(selected.size()>=TrashPolicy.LIMIT)break;
+                    selected.putIfAbsent(e.getKey(),e.getValue());
+                }
+                selectionChanged();
+            });
+        });
+    }
+    private void selectionChanged(){
+        boolean selecting=capturing||!selected.isEmpty();
+        selectedCount.setText(capturing?getString(R.string.storage_check):getString(R.string.trash_count,selected.size()));
+        selection.setVisibility(selecting?View.VISIBLE:View.GONE);
+        move.setVisibility(selection.getVisibility());
+        move.setEnabled(!capturing && !selected.isEmpty());
+        heading.setVisibility(selecting?View.GONE:View.VISIBLE);
+        search.setVisibility(search.getVisibility()==View.GONE?View.GONE:selecting?View.INVISIBLE:View.VISIBLE);
+        input.setEnabled(!selecting);
+        if(selecting){
+            input.clearFocus();
+            getSystemService(android.view.inputmethod.InputMethodManager.class).hideSoftInputFromWindow(input.getWindowToken(),0);
+        }
+        permissions.setVisibility(selecting?View.GONE:View.VISIBLE);
+        footer.setVisibility(selecting?View.GONE:View.VISIBLE);
+        for(Button b:buttons)b.setEnabled(!selecting);
+        music.setEnabled(!selecting);
+        adapter.selection(selected.keySet());
+    }
     private void menu(MediaItem item) {
+        if(capturing)return;
+        if(!selected.isEmpty()){toggleSelection(item);return;}
         PlayerState target=player==null?null:player.getState();
         ArrayList<String> labels=new ArrayList<>();
         ArrayList<Runnable> actions=new ArrayList<>();
@@ -445,6 +657,10 @@ public final class LibraryActivity extends Activity implements MpvController.Sta
                 .setMessage(getString(R.string.lib_info,item.url,item.mime,
                         item.size<0?"":android.text.format.Formatter.formatFileSize(this,item.size)))
                 .setPositiveButton(R.string.cd_close,null).show();Ui.fitDialog(this,prompt);});
+            if(selectable(item)){
+                labels.add(getString(R.string.trash_select));actions.add(()->toggleSelection(item));
+                labels.add(getString(R.string.trash_move));actions.add(()->capture(Collections.singletonList(item),true));
+            }
         prompt=new AlertDialog.Builder(this).setTitle(item.name).setItems(labels.toArray(new String[0]),
                 (dialog,i)->actions.get(i).run()).show();
         Ui.fitDialog(this,prompt);
@@ -476,6 +692,10 @@ public final class LibraryActivity extends Activity implements MpvController.Sta
     }
     @Override protected void onActivityResult(int code,int result,Intent data){
         super.onActivityResult(code,result,data);
+        if(code==StorageActivity.REVIEW){
+            if(result==RESULT_OK)cancelSelection();
+            return;
+        }
         if(result!=RESULT_OK || data==null)return;
         if(code==TREE && data.getData()!=null) register(data.getData(),reconnect);
         if(code==OPEN) {

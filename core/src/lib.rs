@@ -6,6 +6,8 @@ macro_rules! eprintln {
 #[cfg(target_os = "android")]
 mod android;
 pub mod audio;
+pub mod decode;
+pub mod duplicates;
 mod engine;
 mod ffi;
 pub mod playlist;

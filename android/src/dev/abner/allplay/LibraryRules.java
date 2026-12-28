@@ -17,6 +17,21 @@ final class LibraryRules {
     static final String SUB = "srt vtt ass ssa smi sami sub idx sup";
     static final int UNKNOWN = 0, MOVIE = 1, AUDIO = 2, LIST = 3, SUBTITLE = 4, DIRECTORY = 5;
 
+    static boolean visibleKind(int kind,boolean musicOnly) {
+        return kind==AUDIO || kind==DIRECTORY || !musicOnly && (kind==MOVIE || kind==LIST);
+    }
+    enum Empty { NO_FILES, HIDDEN, NO_MATCH, NO_MUSIC_MATCH, SHORT_MUSIC }
+    static Empty emptyState(boolean search,boolean hidden,boolean resumeMusic){
+        if(search)return hidden?Empty.NO_MUSIC_MATCH:Empty.NO_MATCH;
+        if(resumeMusic)return Empty.SHORT_MUSIC;
+        return hidden?Empty.HIDDEN:Empty.NO_FILES;
+    }
+    static int showAllTab(int tab,boolean returnToVideo,boolean emptyMusic,boolean showAll){
+        return tab==AUDIO && (returnToVideo || emptyMusic || showAll)?MOVIE:tab;
+    }
+    static int initialTab(boolean musicOnly,boolean hasResume){
+        return hasResume?0:musicOnly?AUDIO:MOVIE;
+    }
     static boolean has(String extensions, String ext) {
         return !ext.isEmpty() && (" " + extensions + " ").contains(" " + ext + " ");
     }

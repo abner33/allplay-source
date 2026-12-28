@@ -313,6 +313,82 @@ fn read_sound(env: &JNIEnv, array: jni::objects::JIntArray) -> Result<crate::aud
 }
 
 #[no_mangle]
+pub extern "system" fn Java_dev_abner_allplay_NativeCore_configureDecoders(
+    env: JNIEnv,
+    owner: JObject,
+    rows: JString,
+    failures: JString,
+) {
+    boundary(env, |env| {
+        let rows: String = env.get_string(&rows)?.into();
+        let failures: String = env.get_string(&failures)?.into();
+        session(env, &owner)?.engine.capabilities(&rows, &failures);
+        Ok(())
+    })
+}
+#[no_mangle]
+pub extern "system" fn Java_dev_abner_allplay_NativeCore_checkVideo(
+    env: JNIEnv,
+    owner: JObject,
+    attempt: i64,
+    entry: i64,
+    now: i64,
+    high: jboolean,
+    reset: jboolean,
+) -> i32 {
+    boundary(env, |env| {
+        Ok(session(env, &owner)?.engine.check_video(
+            attempt as u64,
+            entry,
+            now as u64,
+            high != 0,
+            reset != 0,
+        ))
+    })
+}
+#[no_mangle]
+pub extern "system" fn Java_dev_abner_allplay_NativeCore_decoderCache(
+    env: JNIEnv,
+    owner: JObject,
+) -> jstring {
+    boundary(env, |env| {
+        Ok(env
+            .new_string(session(env, &owner)?.engine.decoder_cache())?
+            .into_raw())
+    })
+}
+#[no_mangle]
+pub extern "system" fn Java_dev_abner_allplay_NativeCore_decoderReason(
+    env: JNIEnv,
+    owner: JObject,
+) -> i32 {
+    boundary(env, |env| Ok(session(env, &owner)?.engine.decoder_reason()))
+}
+#[cfg(feature = "regression")]
+#[no_mangle]
+pub extern "system" fn Java_dev_abner_allplay_Regression_switchTime(
+    env: JNIEnv,
+    _test: JObject,
+    owner: JObject,
+) -> i64 {
+    boundary(env, |env| Ok(session(env, &owner)?.engine.switched()))
+}
+
+#[cfg(feature = "regression")]
+#[no_mangle]
+pub extern "system" fn Java_dev_abner_allplay_Regression_forceDecoder(
+    env: JNIEnv,
+    _test: JObject,
+    owner: JObject,
+    mode: i32,
+) {
+    boundary(env, |env| {
+        session(env, &owner)?.engine.force_decoder(mode);
+        Ok(())
+    })
+}
+
+#[no_mangle]
 pub extern "system" fn Java_dev_abner_allplay_NativeCore_soundRate(
     env: JNIEnv,
     owner: JObject,
@@ -784,5 +860,53 @@ pub extern "system" fn Java_dev_abner_allplay_NativeCore_surfaceFormat(
             )
         };
         Ok(window.map_or(0, |w| w.format()))
+    })
+}
+
+// The synchronous caller keeps each ParcelFileDescriptor open until return.
+#[no_mangle]
+pub extern "system" fn Java_dev_abner_allplay_MediaFiles_candidates(
+    env: JNIEnv,
+    _class: JObject,
+    sizes: jni::objects::JLongArray,
+) -> jni::sys::jintArray {
+    boundary(env, |env| {
+        let mut input = vec![0; env.get_array_length(&sizes)? as usize];
+        env.get_long_array_region(&sizes, 0, &mut input)?;
+        let order = crate::duplicates::candidates(&input);
+        let array = env.new_int_array(order.len() as i32)?;
+        env.set_int_array_region(&array, 0, &order)?;
+        Ok(array.into_raw())
+    })
+}
+#[no_mangle]
+pub extern "system" fn Java_dev_abner_allplay_MediaFiles_edges(
+    env: JNIEnv,
+    _class: JObject,
+    fd: i32,
+    len: i64,
+) -> i64 {
+    boundary(env, |_| {
+        let file = std::mem::ManuallyDrop::new(unsafe { File::from_raw_fd(fd) });
+        Ok(crate::duplicates::edges(&file, len as u64)? as i64)
+    })
+}
+#[no_mangle]
+pub extern "system" fn Java_dev_abner_allplay_MediaFiles_equal(
+    env: JNIEnv,
+    _class: JObject,
+    fd: i32,
+    other: i32,
+    len: i64,
+    cancel: JObject,
+) -> jboolean {
+    boundary(env, |env| {
+        let a = std::mem::ManuallyDrop::new(unsafe { File::from_raw_fd(fd) });
+        let b = std::mem::ManuallyDrop::new(unsafe { File::from_raw_fd(other) });
+        Ok(crate::duplicates::equal(&a, &b, len as u64, || {
+            env.call_method(&cancel, "isCanceled", "()Z", &[])
+                .and_then(|v| v.z())
+                .unwrap_or(true)
+        }) as jboolean)
     })
 }

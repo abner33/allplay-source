@@ -20,15 +20,18 @@ final class VideoOutput {
     private float rate,candidate;
     private int rateFailures;
     private long retryAt,coolUntil;
-    private long attempt=-1, next, drops=-1;
-    private double position;
-    private int streak;
-    private boolean high,limited,switched,manual,software,ten;
+    private long attempt=-1, next;
+    private boolean high,limited;
+    private final DecoderMonitor monitor;
 
     VideoOutput(NativeCore mpv,Context context,Consumer<String> notice){
         this.mpv=mpv;
         this.context=context;
         this.notice=notice;
+        monitor=new DecoderMonitor(context,mpv,code->{
+            if(code==1)fallback(context.getString(R.string.quality_stutter));
+            if(code==2)notice.accept(context.getString(R.string.decoder_failed));
+        });
         power=context.getSystemService(PowerManager.class);
         for(int i=0;i<KEYS.length;i++)defaults[i]=get(KEYS[i]);
     }
@@ -47,11 +50,11 @@ final class VideoOutput {
     }
     void surface(Surface nextSurface){
         frameRate(0);
+        monitor.stop();
         surface=nextSurface;
         rate=candidate=0;
         rateFailures=0;
         next=0;
-        resetDrops();
     }
     private void frameRate(float fps){
         if(Build.VERSION.SDK_INT<30 || surface==null || !surface.isValid())return;
@@ -73,20 +76,17 @@ final class VideoOutput {
             android.util.Log.w("allplay","frame rate: "+e.getClass().getSimpleName());
         }
     }
-    private void resetDrops(){drops=-1;streak=0;}
-    void manualDecoder(){manual=true;resetDrops();}
+    void resized(){monitor.stop();}
     void choose(boolean enabled){
         Prefs.apply(context,Prefs.HIGH_VIDEO,enabled);
         next=0;
         limited=false;
-        resetDrops();
     }
     private void filters(boolean enabled){
         if(high==enabled)return;
         boolean ok=true;
         for(int i=0;i<KEYS.length;i++)ok&=set(KEYS[i],enabled?HIGH[i]:defaults[i]);
         high=enabled;
-        resetDrops();
         if(!ok && enabled)fallback(context.getString(R.string.quality_unavailable));
         else if(!ok)notice.accept(context.getString(R.string.quality_restore));
     }
@@ -95,40 +95,23 @@ final class VideoOutput {
         filters(false);
         notice.accept(message);
     }
-    static boolean fits(double width,double height,double fps){
-        return width>0 && height>0 && fps>0 && width*height<=2073600 && width*height*fps<=64000000;
-    }
     private String profile(){return get("current-tracks/video/codec-profile");}
-    private boolean tenBit(){
-        String fmt=get("video-dec-params/pixelformat")+" "+get("video-params/pixelformat")+" "+get("video-params/hw-pixelformat");
-        return profile().contains("10") || fmt.contains("p10") || fmt.contains("p010");
-    }
-    private boolean hardware(){
-        String hw=get("hwdec-current");
-        return !hw.isEmpty() && !hw.equals("no");
-    }
-    private void switchHardware(){
-        switched=true;
-        resetDrops();
-        if(!set("hwdec","mediacodec"))notice.accept(context.getString(R.string.hw_unavailable));
-    }
     void update(PlayerState s,boolean loaded){
         if(attempt!=s.attempt){
             attempt=s.attempt;
-            high=limited=manual=switched=software=ten=false;
+            high=limited=false;
             frameRate(0);
             next=0;
-            resetDrops();
         }
         if(!loaded || s.audioOnly || s.idle || s.eofReached || surface==null){
+            monitor.stop();
             frameRate(0);
             next=0;
-            resetDrops();
             return;
         }
-        if(s.paused || s.pausedForCache || s.event==21)resetDrops();
         long now=SystemClock.elapsedRealtime();
-        if(now<next && s.event!=25)return;
+        if(now<next && s.event!=25){monitor.update(s,surface,high);return;}
+        monitor.update(s,surface,high);
         double fps=number("container-fps");
         if(fps<=0)fps=number("current-tracks/video/demux-fps");
         if(fps<=0)fps=number("estimated-vf-fps");
@@ -137,29 +120,11 @@ final class VideoOutput {
             coolUntil=now+3000;
         boolean saving=now<coolUntil || (power!=null && power.isPowerSaveMode());
         filters(!limited && !saving && Prefs.highVideo(context));
-        ten|=tenBit();
-        if(ten && !manual && !software && !switched && fps>0){
-            double w=number("video-params/w"),h=number("video-params/h");
-            if(w>0 && h>0){
-                if(fits(w,h,fps) && !saving){
-                    software=true;
-                    if(hardware() && !set("hwdec","no"))switched=true;
-                }else if(!hardware())switchHardware();
-                else switched=true;
-            }
-        }
-        if(now<next)return;
         next=now+1000;
-        if(s.paused || s.pausedForCache || (!high && (!ten || switched || manual)))return;
-        if("yes".equals(get("seeking"))){resetDrops();return;}
-        long count=(long)(number("frame-drop-count")+number("decoder-frame-drop-count"));
-        streak=drops>=0 && count>drops && s.timePos>position?streak+1:0;
-        drops=count;
-        position=s.timePos;
-        if(streak<2)return;
-        if(high)fallback(context.getString(R.string.quality_stutter));
-        else if(!hardware())switchHardware();
     }
+
+    private static final int[] REASONS={R.string.decoder_auto,R.string.decoder_missing,R.string.decoder_unsupported,
+        R.string.decoder_previous,R.string.decoder_open,R.string.decoder_picture,R.string.decoder_drops,R.string.decoder_unknown};
     String info(){
         String fmt=get("video-params/pixelformat");
         String hw=get("video-params/hw-pixelformat");
@@ -174,8 +139,12 @@ final class VideoOutput {
             default:bits=context.getString(R.string.unknown);
         }
         String decoder=get("hwdec-current");
+        if("mediacodec".equals(decoder))bits=context.getString(R.string.format_8);
+        String path=decoder.isEmpty()?context.getString(R.string.unknown):decoder.equals("no")?
+                context.getString(R.string.decoder_sw):context.getString(R.string.decoder_hw)+" ("+decoder+")";
+        String reason=context.getString(REASONS[mpv.decoderReason()],get("video-format").toUpperCase(java.util.Locale.ROOT));
         return "\n\n"+context.getString(R.string.video_info,get("video-format"),profile(),
-                decoder.isEmpty()?context.getString(R.string.unknown):decoder.equals("no")?context.getString(R.string.decoder_sw):decoder,
+                path+"\n"+reason,
                 (fmt.isEmpty()?context.getString(R.string.unknown):fmt)+(hw.isEmpty()?"":" · "+hw),bits,high?context.getString(R.string.quality_high):context.getString(R.string.quality_default))
                 +(("pq".equals(transfer)||"hlg".equals(transfer))?"\n"+context.getString(R.string.tone_map):"");
     }

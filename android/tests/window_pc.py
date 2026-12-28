@@ -71,8 +71,8 @@ class WindowProbe {
             assert pos==(w==1080?62:w==2316?95:w==320?63:74);
             assert shortcuts(w,h,0)==(w>h?3:0);
         }
-        assert shortcuts(320,240,0)==3 && shortcuts(320,240,56)==2;
-        assert shortcuts(250,220,0)==1 && shortcuts(201,180,0)==0;
+        assert shortcuts(320,240,0)==3 && shortcuts(320,240,56)==3;
+        assert shortcuts(250,220,0)==2 && shortcuts(201,180,0)==1 && shortcuts(163,140,0)==0;
         assert !inline(true,true,410,370) && !inline(true,true,410,230);
         assert !inline(true,false,411,448) && !inline(true,true,411,448);
         assert inline(true,false,411,180) && inline(true,true,411,180);

@@ -7,6 +7,19 @@ import static dev.abner.allplay.LibraryRules.*;
 public class LibraryRulesTest {
     private static void check(boolean ok){ if(!ok)throw new AssertionError(); }
     public static void main(String[] args) throws Exception{
+        for(int kind:new int[]{AUDIO,MOVIE,DIRECTORY,LIST,SUBTITLE,UNKNOWN}){
+            check(visibleKind(kind,true)==(kind==AUDIO||kind==DIRECTORY));
+            check(visibleKind(kind,false)==(kind!=SUBTITLE&&kind!=UNKNOWN));
+        }
+        check(emptyState(false,false,false)==Empty.NO_FILES);
+        check(emptyState(false,true,false)==Empty.HIDDEN);
+        check(emptyState(true,false,false)==Empty.NO_MATCH);
+        check(emptyState(true,true,false)==Empty.NO_MUSIC_MATCH);
+        check(emptyState(false,false,true)==Empty.SHORT_MUSIC);
+        check(showAllTab(AUDIO,false,true,false)==MOVIE);
+        check(showAllTab(AUDIO,false,false,false)==AUDIO);
+        for(int tab:new int[]{0,AUDIO,3})check(showAllTab(tab,false,false,true)==(tab==AUDIO?MOVIE:tab));
+        check(initialTab(true,false)==AUDIO&&initialTab(true,true)==0&&initialTab(false,false)==MOVIE);
         check(!remember(true,1199,30)&&remember(true,1200,30));
         check(!remember(false,40,36)&&remember(false,40,34));
         check(key("fp","name","address").equals("fp")&&key(null,null,"addr").equals("addr"));

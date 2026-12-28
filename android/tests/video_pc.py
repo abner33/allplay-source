@@ -24,7 +24,14 @@ class SystemClock{static long t;static long elapsedRealtime(){return t;}}
 class Surface{static int FRAME_RATE_COMPATIBILITY_FIXED_SOURCE=1;float rate;int requests;
     int fail;
     boolean isValid(){return true;}void setFrameRate(float r,int k){requests++;if(fail-->0)throw new IllegalStateException();rate=r;}}
+class DecoderMonitor{
+    static java.util.function.IntConsumer result;
+    DecoderMonitor(Context c, NativeCore m,java.util.function.IntConsumer f){result=f;}
+    void stop(){}
+    void update(PlayerState s,Surface w,boolean high){}
+}
 class NativeCore extends HashMap<String,String>{
+    int decoderReason(){return 0;}
     int switches;static void cancel(Object o){}
     String getPropertyString(String k){return get(k);}
     boolean set(String key,String v,boolean option){
@@ -42,7 +49,7 @@ class Prefs{
 }
 class PlayerState{long attempt;boolean paused,pausedForCache,audioOnly,idle,eofReached,hasCover;
     double timePos;int event;PlayerState source;String uri;}
-"""+part("VideoOutput","final class VideoOutput")+"""
+"""+part("VideoOutput","final class VideoOutput").replace("int[] REASONS","String[] REASONS")+"""
 class Probe{
     static class CancellationSignal{}
     static class Bitmap{boolean recycled;void recycle(){recycled=true;}}
@@ -79,15 +86,11 @@ class Probe{
         c.p.heat=0;c.p.save=true;SystemClock.t+=1000;v.update(s,true);assert n.get("deband").equals("no");
         System.out.println("PASS 8-bit default, high, thermal and power");
         c.p.save=false;SystemClock.t+=3000;s.attempt++;n.put("current-tracks/video/codec-profile","Main 10");
-        v.update(s,true);assert n.switches==1 && "no".equals(n.get("hwdec"));
-        n.put("hwdec-current","no");
-        for(int i=1;i<=10;i++){
-            SystemClock.t+=1000;s.timePos=i;n.put("frame-drop-count",""+i);v.update(s,true);
-            if(i==2)assert hints.size()==1 && n.get("deband").equals("no") && n.switches==1;
-        }
-        assert n.switches==2 && n.get("hwdec").equals("mediacodec") && hints.size()==1;
-        assert v.info().contains("10비트") && !VideoOutput.fits(3840,2160,30) && !VideoOutput.fits(1920,1080,60);
-        System.out.println("PASS consecutive drops, rollback once, one way hardware fallback");
+        v.update(s,true);assert n.switches==0 && n.get("deband").equals("yes");
+        DecoderMonitor.result.accept(1);
+        assert n.switches==0 && hints.size()==1 && n.get("deband").equals("no");
+        assert v.info().contains("10비트") && v.info().contains("mediacodec-copy");
+        System.out.println("PASS 10-bit quality filter never switches decoder, native reduction notification");
         int calls=surface.requests;s.eofReached=true;v.update(s,true);v.update(s,true);
         assert surface.rate==0 && surface.requests==calls+1;
         s.eofReached=false;v.update(s,true);v.surface(null);

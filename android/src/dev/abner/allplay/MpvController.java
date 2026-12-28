@@ -228,14 +228,8 @@ public class MpvController {
         mpv.setOptionString("force-window", "no");
         mpv.setOptionString("gpu-context", "android");
         mpv.setOptionString("opengl-es", "yes");
-        // 재생 정책(화질 최우선): mediacodec-copy → mediacodec → SW(lavc).
-        // copy는 RGB 강제·10→8 절단 없음(mpv 매뉴얼). direct는 실패 시 폴백.
-        // 적대 L1 O6: copy-first는 이 기기 실측 근거가 아직 없다(화질 주장=매뉴얼 해석, CPU 우려 지적).
-        // 되돌리지 않고 유지 — 루프2 실기기 로그(CPU·hwdec-current·픽셀포맷)로 판정 예정.
-        // auto-safe는 Android에서 mediacodec이 화이트리스트 밖이라 HW가 빠지므로 쓰지 않는다.
-        // profile=fast·과도한 skiploopfilter 금지. hwdec-codecs는 FFmpeg *_mediacodec 실존만.
-        mpv.setOptionString("hwdec", "mediacodec-copy,mediacodec");
-        mpv.setOptionString("hwdec-codecs", "h264,hevc,mpeg4,mpeg2video,vp8,vp9,av1");
+        // on_preloaded enables one supported codec and one path per video.
+        mpv.setOptionString("hwdec","no");
         mpv.setOptionString("gpu-hwdec-interop", "auto");
         mpv.setOptionString("ao", "audiotrack,opensles");
         mpv.setOptionString("keepaspect", "yes");
@@ -626,6 +620,7 @@ public class MpvController {
                 badges.remove(s.entry);
                 inaccessible.remove(s.entry);
                 loadedAttempt = s.attempt;
+                video.update(s,true);
                 seekAtLoad=manualSeek;
                 mpv.external.values().removeIf(file->file.attempt!=s.attempt);
                 if(s.source!=null && s.item==null && s.source.metadata==null) describe(s.source,"");
@@ -682,7 +677,7 @@ public class MpvController {
                 }
             }
             if (s.event == 7) loadedAttempt = -1;
-            video.update(s,loadedAttempt==s.attempt);
+            if(!s.fileLoaded && !s.restoredLoad)video.update(s,loadedAttempt==s.attempt);
             artwork.update(context,s,loadedAttempt==s.attempt,()->{
                 if(!isReady() || state.attempt!=mpv.latestAttempt)return;
                 PlayerState update=getState();
@@ -958,6 +953,12 @@ public class MpvController {
         if(!accepts(target) || !stillPlaying(target))return false;
         action.run();
         return true;
+    }
+    void stopTrashed(PlayerState target){
+        if(!accepts(target) || !stillPlaying(target))return;
+        setPaused(true);
+        savePosition();
+        if(accepts(target) && stillPlaying(target))mpv.command(new String[]{"playlist-play-index","none"});
     }
     boolean clearQueue(PlayerState target, java.util.List<NativeCore.Row> rows){
         if(!accepts(target) || queued!=rows.size() || !mpv.sameRows(rows))return false;
@@ -1371,14 +1372,6 @@ public class MpvController {
         }
     }
 
-    public void cycleHwdec() {
-        if (mpv != null) {
-            // 화질 우선 목록(copy→direct)과 SW(no)의 2값 토글(D2). auto-safe 금지.
-            video.manualDecoder();
-            mpv.setPropertyString("file-local-options/hwdec",state.hwdecActive?"no":"mediacodec-copy,mediacodec");
-        }
-    }
-
     /**
      * 화면비 4단계 순환: 원본 → 16:9 → 4:3 → 화면 채움(panscan=1, 비율 유지 크롭).
      * video-aspect-override와 panscan은 별개 속성이라 단일 cycle-values로 묶을 수 없어 상태머신으로 처리.
@@ -1422,6 +1415,7 @@ public class MpvController {
     void setSurfaceSize(long id, int width, int height) {
         if (!attached || id != surfaceId) return;
         if (mpv != null && width > 0 && height > 0) {
+            video.resized();
             mpv.setPropertyString("android-surface-size", width + "x" + height);
         }
     }

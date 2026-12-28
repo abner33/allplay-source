@@ -1,4 +1,7 @@
 use crate::{ffi::*, stream, subs, viz};
+#[cfg(target_os = "android")]
+#[path = "video.rs"]
+mod decoder;
 use std::{
     ffi::{CStr, CString},
     ptr,
@@ -113,6 +116,8 @@ impl HookClient {
                         (false, false)
                     });
                     commands.album_cover.store(cover, Relaxed);
+                    #[cfg(target_os = "android")]
+                    commands.prepare_video(self.0, music);
                     commands.preload_sound(self.0, music);
                     let key = get(self.0, c"path").and_then(|p| {
                         #[cfg(test)]
@@ -299,6 +304,8 @@ struct Subtitle {
 }
 #[derive(Default)]
 struct Commands {
+    #[cfg(target_os = "android")]
+    output: std::sync::Mutex<decoder::Output>,
     closing: AtomicBool,
     reader: std::sync::Mutex<Option<viz::Reader>>,
     prepared: std::sync::Mutex<Option<String>>,
@@ -574,6 +581,8 @@ impl Engine {
             return Err("mpv_create_client".into());
         }
         let client = HookClient(hook);
+        #[cfg(target_os = "android")]
+        check(unsafe { mpv_request_log_messages(h, c"error".as_ptr()) })?;
         check(unsafe { mpv_hook_add(hook, 0, c"on_preloaded".as_ptr(), 0) })?;
         let commands = engine.commands.clone();
         engine.hook_thread = Some(
@@ -688,6 +697,75 @@ impl Engine {
     pub fn get(&self, name: &str) -> Option<String> {
         get(self.handle, &CString::new(name).ok()?)
     }
+    /// Read related clocks in one player-core dispatch. Separate synchronous
+    /// property calls each contend with the same busy decoder.
+    pub fn video_properties(&self) -> Option<std::collections::HashMap<&'static str, String>> {
+        const KEYS: &[&str] = &[
+            "pause",
+            "paused-for-cache",
+            "eof-reached",
+            "seeking",
+            "time-pos",
+            "audio-pts",
+            "aid",
+            "demuxer-cache-duration",
+            "demuxer-cache-time",
+            "demuxer-cache-idle",
+            "speed",
+            "frame-drop-count",
+            "decoder-frame-drop-count",
+            "current-vo",
+            "vid",
+            "hwdec-current",
+            "container-fps",
+            "current-tracks/video/codec-profile",
+            "video-dec-params/pixelformat",
+            "sid",
+            "secondary-sid",
+            "seekable",
+        ];
+        static FORMAT: std::sync::OnceLock<CString> = std::sync::OnceLock::new();
+        let format = FORMAT.get_or_init(|| {
+            CString::new(
+                KEYS.iter()
+                    .map(|k| format!("${{={k}:}}"))
+                    .collect::<Vec<_>>()
+                    .join("|"),
+            )
+            .unwrap()
+        });
+        let args = [c"expand-text".as_ptr(), format.as_ptr(), ptr::null()];
+        let mut raw = std::mem::MaybeUninit::<Node>::uninit();
+        unsafe {
+            if mpv_command_ret(self.handle, args.as_ptr(), raw.as_mut_ptr()) < 0 {
+                return None;
+            }
+            let mut node = raw.assume_init();
+            let text = if node.format == STRING && !node.value.string.is_null() {
+                Some(
+                    CStr::from_ptr(node.value.string)
+                        .to_string_lossy()
+                        .into_owned(),
+                )
+            } else {
+                None
+            };
+            mpv_free_node_contents(&mut node);
+            let text = text?;
+            if text.split('|').count() != KEYS.len() {
+                return None;
+            }
+            Some(
+                KEYS.iter()
+                    .copied()
+                    .zip(text.split('|'))
+                    .filter(|(_, v)| !v.is_empty())
+                    .map(|(k, v)| (k, v.to_owned()))
+                    .collect(),
+            )
+        }
+    }
+
     pub fn cancel_io(&self) -> u64 {
         let epoch = self.opener.control.cancel();
         for &id in self.commands.requests.lock().unwrap().keys() {
@@ -1293,7 +1371,17 @@ fn events(
                 }
             }
             18 if s.loaded => notify(Event::AudioFormat, &s),
-            20 => seeking = s.loaded, // MPV_EVENT_SEEK
+            #[cfg(target_os = "android")]
+            LOG_MESSAGE if s.attempt > 0 => {
+                commands.decoder_error(&s, unsafe { &*e.data.cast::<LogMessage>() })
+            }
+            20 => {
+                seeking = s.loaded;
+                #[cfg(target_os = "android")]
+                if seeking {
+                    commands.video_seek(s.entry);
+                }
+            }
             21 if seeking => {
                 // MPV_EVENT_PLAYBACK_RESTART
                 seeking = false;

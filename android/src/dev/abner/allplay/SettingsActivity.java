@@ -109,6 +109,14 @@ public final class SettingsActivity extends Activity {
         container.addView(hint);
 
         section(R.string.ui_storage);
+        if(android.os.Build.VERSION.SDK_INT>=30){
+            container.addView(Ui.button(this,R.string.dupes,()->StorageActivity.open(this,true)));
+            container.addView(Ui.button(this,R.string.trash_title,()->StorageActivity.open(this,false)));
+        }else{
+            TextView unavailable=Ui.text(this,15,Ui.MUTED);
+            unavailable.setText(getString(R.string.dupes)+" · "+getString(R.string.trash_title)+"\n"+getString(R.string.trash_unsupported));
+            container.addView(unavailable);
+        }
         section(R.string.ui_folders);
         java.util.Set<String> roots=MediaCatalog.roots(this);
         if(roots.isEmpty()){

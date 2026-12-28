@@ -8,7 +8,8 @@ tests = Path(__file__).resolve().parent
 rules = tests.parent / "src/dev/abner/allplay/LibraryRules.java"
 with tempfile.TemporaryDirectory() as out:
     subprocess.run(["javac", "-encoding", "utf-8", "--release", "8", "-d", out, rules, rules.with_name("GrantPolicy.java"), rules.with_name("CacheFiles.java"), tests / "GrantTest.java",
-                    tests / "LibraryRulesTest.java"], check=True)
+                    tests / "LibraryRulesTest.java", rules.with_name("TrashPolicy.java"), tests / "TrashPolicyTest.java"], check=True)
+    subprocess.run(["java", "-ea", "-cp", out, "dev.abner.allplay.TrashPolicyTest"],check=True)
     sql = subprocess.check_output(["java", "-cp", out, "dev.abner.allplay.LibraryRulesTest"], text=True)
     for mode in ("empty", "corrupt", "new"):
         path = Path(out) / (mode + ".db")

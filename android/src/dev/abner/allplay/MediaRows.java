@@ -22,7 +22,7 @@ final class MediaRows extends BaseAdapter {
     };
     private final Set<Row> rows=new HashSet<>();
     private List<MediaItem> data=Collections.emptyList();
-    private boolean active;
+    private boolean active,musicOnly;
 
     private final java.util.function.Consumer<MediaItem> menu;
     MediaRows(GridView list,java.util.function.Consumer<MediaItem> menu) {
@@ -31,7 +31,9 @@ final class MediaRows extends BaseAdapter {
         list.setRecyclerListener(view->((Row)view.getTag()).cancel());
         workers.allowCoreThreadTimeOut(true);
     }
-    void set(List<MediaItem> items) {data=items;notifyDataSetChanged();}
+    void set(List<MediaItem> items,boolean music) {musicOnly=music;data=items;notifyDataSetChanged();}
+    private Set<String> selection=Collections.emptySet();
+    void selection(Set<String> items){selection=items;notifyDataSetChanged();}
     void active(boolean on) {
         active=on;
         if (!on) for (Row row:rows) row.cancel();
@@ -85,7 +87,13 @@ final class MediaRows extends BaseAdapter {
         void bind(MediaItem item) {
             cancel();
             name.setText(item.name);
-            more.setContentDescription(item.name+" · "+app.getString(R.string.cd_more));
+            boolean selecting=!selection.isEmpty(),checked=selection.contains(item.url);
+            more.setImageResource(!selecting?R.drawable.ic_more:checked?
+                    android.R.drawable.checkbox_on_background:android.R.drawable.checkbox_off_background);
+            more.setSelected(checked);
+            if(android.os.Build.VERSION.SDK_INT>=30)root.setStateDescription(!selecting?null:
+                app.getString(checked?R.string.trash_selected:R.string.trash_unselected));
+            more.setContentDescription(item.name+" · "+app.getString(selecting?R.string.trash_select:R.string.cd_more));
             more.setOnClickListener(v->menu.accept(item));
             boolean dir=item.kind==LibraryRules.DIRECTORY;
             String info=dir ? (item.size<0?app.getString(R.string.folder_inaccessible):app.getString(R.string.tab_folder))
@@ -103,12 +111,13 @@ final class MediaRows extends BaseAdapter {
             if (!active || !item.url.startsWith("content://"))return;
             if(dir){
                 if(item.size<0 || !item.folder.isEmpty())return;
+                boolean only=musicOnly;
                 CancellationSignal countToken=signal=new CancellationSignal();
                 task=()->{
                     try{
                         int count=0;
                         for(MediaItem child:new MediaCatalog(app,countToken).children(Uri.parse(item.url)))
-                            if(child.kind!=LibraryRules.SUBTITLE)count++;
+                            if(LibraryRules.visibleKind(child.kind,only))count++;
                         String result=app.getString(R.string.folder_count,count);
                         main.post(()->{if(active && signal==countToken)detail.setText(result);});
                     }catch(RuntimeException ignored){/* Leave the folder name visible. */}

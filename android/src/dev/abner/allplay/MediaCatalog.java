@@ -73,11 +73,25 @@ final class MediaCatalog {
 
     List<MediaItem> media(int type) {
         ArrayList<MediaItem> out = new ArrayList<>();
-        try (Cursor c = query(collection("external", type), MEDIA, null)) {
+        String[] fields=MEDIA;
+        Map<String,String> versions=new HashMap<>();
+        if(Build.VERSION.SDK_INT>=30){
+            fields=Arrays.copyOf(MEDIA,MEDIA.length+1);
+            fields[MEDIA.length]="generation_modified";
+            for(String volume:MediaStore.getExternalVolumeNames(app)){
+                try{versions.put(volume,MediaStore.getVersion(app,volume));}
+                catch(RuntimeException ignored){}
+            }
+        }
+        try (Cursor c = query(collection("external", type), fields, null)) {
             while (c.moveToNext()) {
                 signal.throwIfCanceled();
                 if (!c.isNull(1)) {
                     MediaItem m = row(c);
+                    if(fields!=MEDIA && !c.isNull(MEDIA.length)){
+                        m.volumeVersion=versions.get(c.getString(7));
+                        m.generation=c.getLong(MEDIA.length);
+                    }
                     if (m.kind == type) out.add(m);
                 }
             }
